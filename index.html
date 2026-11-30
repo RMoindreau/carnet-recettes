@@ -82,6 +82,8 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .done .sq,.done .sn{color:var(--soft)}.done .sn{text-decoration:line-through;text-decoration-color:var(--rule)}
 .sx{width:44px;height:44px;color:var(--soft);font-size:22px;flex:none}
 .pan{margin-top:30px}
+.aisle{font-family:"Cormorant Garamond",Garamond,serif;font-style:italic;font-weight:500;font-size:22px;color:var(--cv);margin:26px 0 0}
+.asel{flex:none;max-width:44%;min-height:40px;border:0;border-bottom:1px solid var(--rule);background:transparent;font-size:14px;color:var(--soft)}
 .foot .del{color:var(--cv)}
 .login{min-height:100%;display:flex;flex-direction:column;justify-content:center}
 .login h1{font-size:clamp(56px,14vw,88px);font-style:italic;font-weight:500}
@@ -138,6 +140,8 @@ textarea.in:focus{border-color:var(--ink)}
 .ctop .t{flex:1;font-style:italic;color:var(--soft);font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .timers{display:flex;gap:14px;overflow-x:auto}
 .tmr{flex:none;min-height:44px;font-variant-numeric:lining-nums tabular-nums;font-size:20px;font-weight:600;border-bottom:2px solid var(--ink);white-space:nowrap}
+.gtimers{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:35;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.gtimers .tmr{background:var(--bg);padding:6px 14px;border:1px solid var(--rule);border-bottom:2px solid var(--ink)}
 .tmr.done{color:var(--cv);border-color:var(--cv);animation:blink 1s infinite}
 #cook .ctop,#cook .cfoot{background:var(--cbg)}
 @keyframes blink{50%{opacity:.35}}
@@ -199,6 +203,7 @@ textarea.in:focus{border-color:var(--ink)}
     <button class="nav" id="cnext" aria-label="Page suivante">›</button>
   </div>
 </div>
+<div id="gtimers" class="gtimers" aria-live="polite"></div>
 <div id="toast" role="status"><span id="tmsg"></span><button id="tbtn" hidden>Annuler</button></div>
 <script src="config.js"></script>
 <script type="module">
@@ -331,6 +336,8 @@ async function boot(){
         shop=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));shopOk=true;
         if(view==="shop")renderShop();else if(view==="list"&&!needLogin&&!denied)renderList();
       },err=>{shopOk=false;if(view==="shop")renderShop()});
+      if(unsubAisle)unsubAisle();
+      unsubAisle=F.onSnapshot(F.doc(db,"reglages","rayons"),d=>{aisleOver=(d.exists()&&d.data().map)||{};if(view==="shop")renderShop()},()=>{});
     });
   }catch(e){loadNote="Le carnet n'a pas pu démarrer. Vérifie ta connexion puis rouvre l'appli.";ready=true;render()}
 }
@@ -355,8 +362,35 @@ function renderLogin(){
   document.getElementById("li").onclick=async()=>{if(denied){await FB.U.signOut(FB.auth)}login()};
 }
 
+/* ---------- aisles ---------- */
+const AISLES=[["fl","Fruits et légumes"],["bo","Boulangerie"],["vi","Boucherie, charcuterie, poisson"],["cr","Crèmerie et frais"],["es","Épicerie salée"],["su","Épicerie sucrée"],["sg","Surgelés"],["bs","Boissons"],["ma","Maison"],["di","Divers"]];
+const AISLE_WORDS={
+fl:"pomme de terre,patate douce,pomme,poire,banane,citron,citron vert,orange,clementine,mandarine,pamplemousse,fraise,framboise,myrtille,mure,cassis,groseille,cerise,abricot,peche,nectarine,prune,mirabelle,raisin,kiwi,ananas,mangue,melon,pasteque,figue,grenade,rhubarbe,avocat,tomate,tomate cerise,concombre,courgette,aubergine,poivron,piment,carotte,oignon,oignon rouge,echalote,ail,poireau,celeri,celeri-rave,fenouil,chou,chou-fleur,chou rouge,brocoli,epinard,salade,laitue,roquette,mache,endive,radis,navet,betterave,potiron,potimarron,courge,butternut,champignon,champignon de paris,haricot vert,asperge,artichaut,gingembre,persil,ciboulette,coriandre,basilic,menthe,thym,romarin,laurier,estragon,aneth,sauge,cerfeuil,citronnelle,herbe,feve,petit pois frais,mesclun,cresson,panais,topinambour,chataigne",
+bo:"pain,baguette,brioche,pain de campagne,pain complet,viennoiserie,croissant",
+vi:"poulet,blanc de poulet,cuisse de poulet,dinde,canard,magret,boeuf,bœuf,viande hachee,steak,veau,porc,agneau,gigot,jambon,lardon,bacon,saucisse,chorizo,saucisson,filet mignon,escalope,roti,epaule,cote,entrecote,bavette,paleron,jarret,osso buco,chair a saucisse,merguez,saumon,cabillaud,thon frais,crevette,gambas,moule,poisson,lieu,merlu,colin,sardine,bar,dorade,truite,maquereau,lotte,saint-jacques,calamar,encornet,seiche,haddock",
+cr:"lait,beurre,creme,creme fraiche,creme liquide,yaourt,fromage,fromage blanc,parmesan,gruyere,emmental,comte,mozzarella,feta,chevre,ricotta,mascarpone,roquefort,bleu,camembert,reblochon,raclette,petit suisse,oeuf,œuf,blanc d oeuf,jaune d oeuf,blanc d œuf,jaune d œuf,pate feuilletee,pate brisee,pate sablee,pate a pizza,tofu,lait fermente,beurre demi-sel,gnocchi,pates fraiches",
+es:"sel,poivre,huile,huile d olive,vinaigre,vinaigre balsamique,moutarde,pate,pates,spaghetti,tagliatelle,penne,coquillette,lasagne,riz,riz arborio,semoule,couscous,quinoa,boulgour,lentille,pois chiche,haricot rouge,haricot blanc,bouillon,cube,fond de veau,epice,cumin,curry,paprika,piment d espelette,curcuma,noix de muscade,muscade,cannelle,clou de girofle,herbes de provence,sauce soja,sauce tomate,concentre de tomate,coulis de tomate,tomate pelee,tomates concassees,olive,capre,cornichon,thon,sardine en boite,anchois,mais,chapelure,lait de coco,creme de coco,mayonnaise,ketchup,tahini,vin blanc de cuisine,nouille,vermicelle",
+su:"farine,sucre,sucre glace,sucre roux,sucre vanille,cassonade,levure,levure chimique,levure boulangere,bicarbonate,maizena,fecule,fecule de mais,chocolat,chocolat noir,chocolat au lait,cacao,pepite,vanille,gousse de vanille,extrait de vanille,miel,sirop d erable,confiture,amande,poudre d amande,amande effilee,noisette,noix,noix de coco,pignon,pistache,raisin sec,abricot sec,pruneau,datte,gelatine,agar-agar,biscuit,speculoos,flocon d avoine,muesli,cereale,lait concentre,caramel,praline,nutella,pate a tartiner",
+sg:"surgele,glace,sorbet,petits pois surgeles,epinards surgeles",
+bs:"vin,vin blanc,vin rouge,biere,cidre,jus,jus d orange,eau,eau gazeuse,cognac,rhum,porto,calvados,kirsch,grand marnier,cafe,the,sirop",
+ma:"papier cuisson,papier sulfurise,papier aluminium,aluminium,film alimentaire,sac congelation,essuie-tout,sopalin,liquide vaisselle,eponge,ficelle,cure-dent,pique"
+};
+const nameKey=n=>norm(n).replace(/[’'-]/g," ").split(/\s+/).filter(Boolean).map(w=>w.length>3?w.replace(/(s|x)$/,""):w).join(" ");
+const AISLE_IDX=[];
+for(const [a,list] of Object.entries(AISLE_WORDS))for(const w of list.split(","))AISLE_IDX.push([" "+nameKey(w)+" ",a]);
+AISLE_IDX.sort((x,y)=>y[0].length-x[0].length);
+let aisleOver={},editAisles=false;
+function guessAisle(n){const words=" "+nameKey(n)+" ";for(const [k,a] of AISLE_IDX)if(words.includes(k))return a;return "di"}
+const aisleOf=x=>aisleOver[nameKey(x.n)]||guessAisle(x.n);
+function setAisle(x,a){
+  const k=nameKey(x.n);aisleOver=Object.assign({},aisleOver,{[k]:a});
+  if(FB){FB.F.setDoc(FB.F.doc(FB.db,"reglages","rayons"),{map:aisleOver}).catch(failWrite)}
+  else{try{localStorage.setItem("carnet-rayons",JSON.stringify(aisleOver))}catch(e){}}
+}
+if(!window.FIREBASE_CONFIG||!window.FIREBASE_CONFIG.apiKey){try{aisleOver=JSON.parse(localStorage.getItem("carnet-rayons")||"{}")}catch(e){}}
+
 /* ---------- shopping list ---------- */
-let shop=[],shopOk=true,unsubShop=null,shopDraft="",clrArm=0;
+let unsubAisle=null,shop=[],shopOk=true,unsubShop=null,shopDraft="",clrArm=0;
 const LSS="carnet-courses-v1";
 if(!window.FIREBASE_CONFIG||!window.FIREBASE_CONFIG.apiKey){try{shop=JSON.parse(localStorage.getItem(LSS)||"[]")}catch(e){shop=[]}}
 const BASE={g:["g",1],kg:["g",1000],mg:["g",.001],ml:["ml",1],cl:["ml",10],dl:["ml",100],l:["ml",1000]};
@@ -387,7 +421,7 @@ function addRecipeToShop(r,k){
 }
 const shopQ=x=>x.q==null?"":x.u==="ml"?(x.q>=1000?fmtQ(x.q/1000,"l",1,true):x.q>=50?fmtQ(x.q/10,"cl",1,true):fmtQ(x.q,"ml",1,true)):fmtQ(x.q,x.u,1,true);
 function shopLi(x){
-  return `<li><button class="si" data-id="${esc(x.id)}" aria-pressed="${!!x.done}"><span class="box"></span><span class="sq">${esc(shopQ(x))}</span><span class="sn">${esc(x.n)}${x.src&&x.src.length?`<small>${esc(x.src.join(", "))}</small>`:""}</span></button><button class="sx" data-x="${esc(x.id)}" aria-label="Retirer ${esc(x.n)} de la liste">×</button></li>`;
+  return `<li><button class="si" data-id="${esc(x.id)}" aria-pressed="${!!x.done}"><span class="box"></span><span class="sq">${esc(shopQ(x))}</span><span class="sn">${esc(x.n)}${x.src&&x.src.length?`<small>${esc(x.src.join(", "))}</small>`:""}</span></button>${editAisles&&!x.done?`<select class="asel" data-a="${esc(x.id)}" aria-label="Rayon de ${esc(x.n)}">${AISLES.map(([a,l])=>`<option value="${a}"${aisleOf(x)===a?" selected":""}>${l}</option>`).join("")}</select>`:`<button class="sx" data-x="${esc(x.id)}" aria-label="Retirer ${esc(x.n)} de la liste">×</button>`}</li>`;
 }
 function renderShop(){
   const had=document.activeElement&&document.activeElement.id==="si";
@@ -398,10 +432,10 @@ function renderShop(){
     <header class="rhead"><h1>Courses</h1><p class="sub">${todo.length?plural(todo.length,"article")+" à acheter":shop.length?"Tout est dans le panier.":"La liste est vide."}</p></header>
     ${shopOk?"":`<p class="warn">La liste n'est pas accessible : les règles de sécurité Firestore doivent être mises à jour.</p>`}
     <form class="sadd" id="sf"><input class="in" id="si" autocomplete="off" enterkeyhint="done" placeholder="Ajouter : 2 citrons, papier cuisson…" value="${esc(shopDraft)}" aria-label="Ajouter un article"><button class="lnk" type="submit">Ajouter</button></form>
-    ${todo.length?`<ul class="shop">${todo.map(shopLi).join("")}</ul>`:""}
+    ${AISLES.map(([a,l])=>{const its=todo.filter(x=>aisleOf(x)===a);return its.length?`<h2 class="aisle">${l}</h2><ul class="shop">${its.map(shopLi).join("")}</ul>`:""}).join("")}
     ${done.length?`<h2 class="sec-t pan">Dans le panier</h2><ul class="shop done">${done.map(shopLi).join("")}</ul>`:""}
     ${shop.length?"":`<p class="empty">Ouvre une recette et touche « Ajouter aux courses » : ses ingrédients arrivent ici, recalculés pour le nombre de personnes choisi et additionnés avec ceux des autres recettes.</p>`}
-    ${shop.length?`<div class="foot">${done.length?'<button class="lnk" id="cd">Retirer les articles cochés</button>':""}<button class="lnk del" id="ca">${clrArm>Date.now()?"Confirmer : tout vider":"Vider la liste"}</button></div>`:""}
+    ${shop.length?`<div class="foot">${todo.length?`<button class="lnk" id="ea">${editAisles?"Terminer":"Changer les rayons"}</button>`:""}${done.length?'<button class="lnk" id="cd">Retirer les articles cochés</button>':""}<button class="lnk del" id="ca">${clrArm>Date.now()?"Confirmer : tout vider":"Vider la liste"}</button></div>`:""}
   </main>`;
   document.getElementById("back").onclick=()=>go("list");
   const si=document.getElementById("si");
@@ -412,6 +446,8 @@ function renderShop(){
   app.querySelectorAll(".si").forEach(b=>b.onclick=()=>{const x=shop.find(y=>y.id===b.dataset.id);if(!x)return;const d=Object.assign({},x,{done:!x.done});delete d.id;shopWrite([{id:x.id,data:d}]);renderShop()});
   app.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{const x=shop.find(y=>y.id===b.dataset.x);if(!x)return;shopWrite([{id:x.id}]);renderShop();
     toast("« "+x.n+" » retiré.",()=>{const d=Object.assign({},x);delete d.id;shopWrite([{id:x.id,data:d}]);renderShop()})});
+  app.querySelectorAll("[data-a]").forEach(sel=>sel.onchange=()=>{const x=shop.find(y=>y.id===sel.dataset.a);if(x){setAisle(x,sel.value);renderShop()}});
+  const ea=document.getElementById("ea");if(ea)ea.onclick=()=>{editAisles=!editAisles;renderShop()};
   const cd=document.getElementById("cd");
   if(cd)cd.onclick=()=>{const gone=shop.filter(x=>x.done);shopWrite(gone.map(x=>({id:x.id})));renderShop();
     toast(plural(gone.length,"article")+" retiré"+(gone.length>1?"s":"")+".",()=>{shopWrite(gone.map(x=>{const d=Object.assign({},x);delete d.id;return {id:x.id,data:d}}));renderShop()})};
@@ -436,7 +472,7 @@ function toggleTheme(){
 document.getElementById("cthm").onclick=toggleTheme;syncThemeBtn();
 
 /* ---------- views ---------- */
-let view="list",cur=null,serves=4,q="",draft=null;
+let view="list",cur=null,serves=null,q="",draft=null;
 const byId=id=>recipes.find(r=>r.id===id);
 function go(v,id){
   if(id!==undefined) cur=id;
@@ -506,6 +542,7 @@ function ingList(r,k){return `<ul class="ing">${(r.ingredients||[]).map(it=>{con
 function renderDetail(){
   const r=byId(cur);
   if(!r){app.innerHTML=`<main class="page"><p class="empty">${ready?"Cette recette n'existe plus.":"Ouverture du carnet…"}</p></main>`;return}
+  if(serves==null)serves=r.serves||4;
   const k=serves/(r.serves||serves);
   app.innerHTML=`<div ${tone(r.cat)}><div class="band"><div class="page">
     <button class="lnk crumb" id="back">‹ Recettes</button>
@@ -608,7 +645,11 @@ function toast(msg,undo,label){
 
 /* ---------- cooking mode ---------- */
 const cookEl=document.getElementById("cook"),deck=document.getElementById("deck");
-let slides=0,wake=null,ac=null,timers=[],tick=null;
+let slides=0,wake=null,ac=null,tick=null,keep=null;
+const LST="carnet-minuteurs";
+let timers=(()=>{try{return JSON.parse(localStorage.getItem(LST)||"[]").filter(t=>!t.done||Date.now()-t.end<3600000)}catch(e){return []}})();
+const saveTimers=()=>{try{localStorage.setItem(LST,JSON.stringify(timers.map(t=>({id:t.id,label:t.label,recipe:t.recipe,end:t.end,done:t.done}))))}catch(e){}};
+const activeTimers=()=>timers.some(t=>!t.done);
 function openCook(){
   const r=byId(cur);if(!r)return;
   document.getElementById("ctitle").textContent=r.title;
@@ -621,7 +662,8 @@ async function askWake(){try{if("wakeLock" in navigator){wake=await navigator.wa
 function closeCook(fromRoute){
   cookEl.hidden=true;document.body.style.overflow="";
   try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}
-  try{wake&&wake.release()}catch(e){}wake=null;
+  if(!activeTimers()){try{wake&&wake.release()}catch(e){}wake=null}
+  drawTimers();
   if(!fromRoute) go("recette");
 }
 const liOf=l=>l.sec?`<li><span class="s">${esc(l.sec)}</span></li>`:`<li><span class="q">${esc(l.q)}</span><span class="n">${esc(l.n)}</span></li>`;
@@ -666,7 +708,7 @@ function buildDeck(at){
   h+=`<section class="slide end"><h2>Bon appétit.</h2>${r.notes?`<p class="notes">${esc(r.notes)}</p>`:""}<button class="solid" id="cdone">Refermer le livre</button></section>`;
   deck.innerHTML=h;slides=deck.children.length;
   deck.querySelectorAll("[data-s]").forEach(b=>b.onclick=e=>{e.stopPropagation();serves=Math.max(1,Math.min(40,serves+ +b.dataset.s));buildDeck(0)});
-  deck.querySelectorAll("[data-t]").forEach(b=>b.onclick=e=>{e.stopPropagation();startTimer(+b.dataset.t,b.dataset.l)});
+  deck.querySelectorAll("[data-t]").forEach(b=>b.onclick=e=>{e.stopPropagation();startTimer(+b.dataset.t,b.dataset.l,r.title)});
   const d=document.getElementById("cdone");if(d)d.onclick=e=>{e.stopPropagation();closeCook()};
   requestAnimationFrame(()=>{fitAll();deck.scrollTo({left:at*deck.clientWidth,behavior:"instant"});upd()});
 }
@@ -699,22 +741,46 @@ document.getElementById("cclose").onclick=()=>closeCook();
 document.addEventListener("keydown",e=>{if(cookEl.hidden)return;
   if(e.key==="ArrowRight"||e.key===" "){e.preventDefault();step(1)}else if(e.key==="ArrowLeft"){e.preventDefault();step(-1)}else if(e.key==="Escape")closeCook()});
 let rz=null;const ro=new ResizeObserver(()=>{if(cookEl.hidden)return;clearTimeout(rz);const i=idx();rz=setTimeout(()=>buildDeck(Math.min(i,slides-1)),150)});ro.observe(deck);
-document.addEventListener("visibilitychange",()=>{if(!cookEl.hidden&&document.visibilityState==="visible"&&!wake)askWake()});
-function startTimer(min,label){
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible"){if((!cookEl.hidden||activeTimers())&&!wake)askWake();stopKeep();drawTimers()}
+  else if(activeTimers())startKeep();
+});
+function startTimer(min,label,recipe){
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
-  timers.push({label,end:Date.now()+min*60000,done:false});
-  if(!tick)tick=setInterval(drawTimers,500);drawTimers();toast("Minuteur de "+durTxt(min)+" lancé.");
+  try{if("Notification" in window&&Notification.permission==="default")Notification.requestPermission().then(()=>drawTimers())}catch(e){}
+  timers.push({id:rid(),label,recipe:recipe||"",end:Date.now()+min*60000,done:false});saveTimers();
+  if(!wake)askWake();
+  drawTimers();toast("Minuteur de "+durTxt(min)+" lancé.");
 }
-function chime(){if(!ac)return;try{const t=ac.currentTime;[0,.4,.8].forEach((d,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type="sine";o.frequency.value=i===2?1046:784;
-  g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.35,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+.9);o.connect(g).connect(ac.destination);o.start(t+d);o.stop(t+d+1)})}catch(e){}}
+function chime(){if(!ac)return;try{ac.resume();const t=ac.currentTime;[0,.4,.8].forEach((d,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type="sine";o.frequency.value=i===2?1046:784;
+  g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.45,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+.9);o.connect(g).connect(ac.destination);o.start(t+d);o.stop(t+d+1)})}catch(e){}}
+// Garde l'appli éveillée en arrière-plan pendant un minuteur : un son inaudible empêche Android de la geler
+function startKeep(){if(!ac||keep)return;try{ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=40;g.gain.value=.0015;o.connect(g).connect(ac.destination);o.start();keep={o,g}}catch(e){keep=null}}
+function stopKeep(){if(!keep)return;try{keep.o.stop()}catch(e){}keep=null}
+async function notify(t){
+  try{
+    if(!("Notification" in window)||Notification.permission!=="granted"||!navigator.serviceWorker)return;
+    const reg=await navigator.serviceWorker.ready;
+    await reg.showNotification("C'est prêt",{body:(t.recipe?t.recipe+" · ":"")+"étape "+t.label,tag:"minuteur-"+t.id,renotify:true,requireInteraction:true,vibrate:[400,150,400,150,400],icon:"icons/icon-192.png",badge:"icons/icon-192.png",data:{url:location.href.split("#")[0]}});
+  }catch(e){}
+}
+async function unnotify(t){try{const reg=await navigator.serviceWorker.ready;(await reg.getNotifications({tag:"minuteur-"+t.id})).forEach(n=>n.close())}catch(e){}}
+function timerHTML(t,i,now){const s=Math.max(0,Math.round((t.end-now)/1000));
+  return `<button class="tmr${t.done?" done":""}" data-i="${i}" aria-label="${t.done?"Arrêter":"Annuler"} le minuteur de l'étape ${esc(t.label)}">${t.done?"Étape "+esc(t.label)+", c'est prêt":(s>=3600?Math.floor(s/3600)+":"+String(Math.floor(s%3600/60)).padStart(2,"0"):Math.floor(s/60))+":"+String(s%60).padStart(2,"0")}</button>`}
 function drawTimers(){
-  const box=document.getElementById("timers"),now=Date.now();
-  timers.forEach(t=>{if(!t.done&&now>=t.end){t.done=true;t.ring=0}if(t.done&&t.ring<6&&(!t.last||now-t.last>2500)){t.ring++;t.last=now;chime();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}});
-  box.innerHTML=timers.map((t,i)=>{const s=Math.max(0,Math.round((t.end-now)/1000));
-    return `<button class="tmr${t.done?" done":""}" data-i="${i}" aria-label="${t.done?"Arrêter":"Annuler"} le minuteur de l'étape ${esc(t.label)}">${t.done?"Étape "+esc(t.label)+", c'est prêt":Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}</button>`}).join("");
-  box.querySelectorAll(".tmr").forEach(b=>b.onclick=()=>{timers.splice(+b.dataset.i,1);drawTimers()});
-  if(!timers.length){clearInterval(tick);tick=null}
+  const now=Date.now();
+  for(const t of timers){
+    if(!t.done&&now>=t.end){t.done=true;t.ring=0;saveTimers();notify(t)}
+    if(t.done&&(t.ring||0)<8&&(!t.last||now-t.last>2500)){t.ring=(t.ring||0)+1;t.last=now;chime();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
+  }
+  const html=timers.map((t,i)=>timerHTML(t,i,now)).join("");
+  for(const id of ["timers","gtimers"]){const box=document.getElementById(id);box.innerHTML=id==="gtimers"&&!cookEl.hidden?"":html;
+    box.querySelectorAll(".tmr").forEach(b=>b.onclick=()=>{const t=timers[+b.dataset.i];if(!t)return;timers.splice(+b.dataset.i,1);saveTimers();unnotify(t);drawTimers()})}
+  if(!activeTimers())stopKeep();
+  if(!timers.length){clearInterval(tick);tick=null;if(cookEl.hidden&&wake){try{wake.release()}catch(e){}wake=null}}
+  else if(!tick)tick=setInterval(drawTimers,500);
 }
+drawTimers();
 
 window.addEventListener("hashchange",route);
 if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{})}
