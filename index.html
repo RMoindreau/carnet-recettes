@@ -660,9 +660,9 @@ const cookEl=document.getElementById("cook"),deck=document.getElementById("deck"
 let slides=0,wake=null,ac=null,tick=null,keep=null;
 const LST="carnet-minuteurs";
 let timers=(()=>{try{return JSON.parse(localStorage.getItem(LST)||"[]").filter(t=>!t.done||Date.now()-t.end<3600000)}catch(e){return []}})();
-const saveTimers=()=>{try{localStorage.setItem(LST,JSON.stringify(timers.map(t=>({id:t.id,label:t.label,recipe:t.recipe,end:t.end,done:t.done}))))}catch(e){}};
+const saveTimers=()=>{try{localStorage.setItem(LST,JSON.stringify(timers.map(t=>({id:t.id,label:t.label,recipe:t.recipe,rid:t.rid,serves:t.serves,end:t.end,done:t.done,seen:t.seen}))))}catch(e){}};
 const activeTimers=()=>timers.some(t=>!t.done);
-function resumePos(id){const p=getProg();if(p&&p.id===id){serves=p.serves;return p.pos}return null}
+function resumePos(id){const p=getProg();if(p&&p.id===id){serves=p.serves||(byId(id)&&byId(id).serves)||4;return p.pos}return null}
 function openCook(pos){
   const r=byId(cur);if(!r)return;
   document.getElementById("ctitle").textContent=r.title;
@@ -722,7 +722,7 @@ function buildDeck(at){
   h+=`<section class="slide end"><h2>Bon appétit.</h2>${r.notes?`<p class="notes">${esc(r.notes)}</p>`:""}<button class="solid" id="cdone">Refermer le livre</button></section>`;
   deck.innerHTML=h;slides=deck.children.length;
   deck.querySelectorAll("[data-s]").forEach(b=>b.onclick=e=>{e.stopPropagation();serves=Math.max(1,Math.min(40,serves+ +b.dataset.s));buildDeck(0)});
-  deck.querySelectorAll("[data-t]").forEach(b=>b.onclick=e=>{e.stopPropagation();startTimer(+b.dataset.t,b.dataset.l,r.title)});
+  deck.querySelectorAll("[data-t]").forEach(b=>b.onclick=e=>{e.stopPropagation();startTimer(+b.dataset.t,b.dataset.l,r.title,r.id)});
   if(posObj){const nIng=pages.length;at=posObj.k==="s"?Math.min(nIng+posObj.n,nIng+steps.length):posObj.k==="i"?Math.min(posObj.p||1,nIng):0}
   const d=document.getElementById("cdone");if(d)d.onclick=e=>{e.stopPropagation();setProg(null);closeCook()};
   requestAnimationFrame(()=>{fitAll();deck.scrollTo({left:at*deck.clientWidth,behavior:"instant"});upd()});
@@ -764,10 +764,10 @@ document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible"){if((!cookEl.hidden||activeTimers())&&!wake)askWake();stopKeep();drawTimers()}
   else if(activeTimers())startKeep();
 });
-function startTimer(min,label,recipe){
+function startTimer(min,label,recipe,rid_){
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
   try{if("Notification" in window&&Notification.permission==="default")Notification.requestPermission().then(()=>drawTimers())}catch(e){}
-  timers.push({id:rid(),label,recipe:recipe||"",end:Date.now()+min*60000,done:false});saveTimers();
+  timers.push({id:rid(),label,recipe:recipe||"",rid:rid_||"",serves,end:Date.now()+min*60000,done:false});saveTimers();
   if(!wake)askWake();
   drawTimers();toast("Minuteur de "+durTxt(min)+" lancé.");
 }
@@ -780,7 +780,7 @@ async function notify(t){
   try{
     if(!("Notification" in window)||Notification.permission!=="granted"||!navigator.serviceWorker)return;
     const reg=await navigator.serviceWorker.ready;
-    await reg.showNotification("C'est prêt",{body:(t.recipe?t.recipe+" · ":"")+"étape "+t.label,tag:"minuteur-"+t.id,renotify:true,requireInteraction:true,vibrate:[400,150,400,150,400],icon:"icons/icon-192.png",badge:"icons/icon-192.png",data:{url:location.href.split("#")[0]}});
+    await reg.showNotification("C'est prêt",{body:(t.recipe?t.recipe+" · ":"")+"étape "+t.label,tag:"minuteur-"+t.id,renotify:true,requireInteraction:true,vibrate:[400,150,400,150,400],icon:"icons/icon-192.png",badge:"icons/icon-192.png",silent:false,data:{url:location.href.split(/[?#]/)[0]+"?minuteur="+encodeURIComponent(t.id)+"#cuisine",timer:t.id}});
   }catch(e){}
 }
 async function unnotify(t){try{const reg=await navigator.serviceWorker.ready;(await reg.getNotifications({tag:"minuteur-"+t.id})).forEach(n=>n.close())}catch(e){}}
@@ -790,7 +790,7 @@ function drawTimers(){
   const now=Date.now();
   for(const t of timers){
     if(!t.done&&now>=t.end){t.done=true;t.ring=0;saveTimers();notify(t)}
-    if(t.done&&(t.ring||0)<8&&(!t.last||now-t.last>2500)){t.ring=(t.ring||0)+1;t.last=now;chime();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
+    if(t.done&&!t.seen&&(t.ring||0)<8&&(!t.last||now-t.last>2500)){t.ring=(t.ring||0)+1;t.last=now;chime();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}}
   }
   const html=timers.map((t,i)=>timerHTML(t,i,now)).join("");
   for(const id of ["timers","gtimers"]){const box=document.getElementById(id);box.innerHTML=id==="gtimers"&&!cookEl.hidden?"":html;
@@ -800,6 +800,19 @@ function drawTimers(){
   else if(!tick)tick=setInterval(drawTimers,500);
 }
 drawTimers();
+
+/* ---------- open from a timer notification ---------- */
+function openFromTimer(id){
+  const t=timers.find(x=>x.id===id);if(!t||!t.rid)return false;
+  t.seen=true;saveTimers();
+  const p=getProg();
+  if(!p||p.id!==t.rid)setProg({id:t.rid,serves:t.serves||null,pos:{k:"s",n:+t.label||1},at:Date.now()});
+  cur=t.rid;try{sessionStorage.setItem("cur",cur)}catch(e){}
+  if(byId(t.rid)){if(!cookEl.hidden)closeCook(true);location.hash==="#cuisine"?route():go("cuisine",t.rid)}else pendingCook=t.rid;
+  return true;
+}
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.timer)openFromTimer(e.data.timer)});
+{const m=new URLSearchParams(location.search).get("minuteur");if(m){history.replaceState(null,"",location.pathname+location.hash);const t=timers.find(x=>x.id===m);if(t&&t.rid){t.seen=true;saveTimers();const p=getProg();if(!p||p.id!==t.rid)try{localStorage.setItem(LSC,JSON.stringify({id:t.rid,serves:t.serves||null,pos:{k:"s",n:+t.label||1},at:Date.now()}))}catch(e){}cur=t.rid;try{sessionStorage.setItem("cur",cur)}catch(e){}}}}
 
 window.addEventListener("hashchange",route);
 if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{})}

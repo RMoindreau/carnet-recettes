@@ -1,5 +1,5 @@
 // Service worker : l'appli s'ouvre même sans réseau ; les recettes, elles, sont gardées hors ligne par Firestore.
-const CACHE = "carnet-v7";
+const CACHE = "carnet-v8";
 const SHELL = ["./", "index.html", "config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
@@ -20,12 +20,12 @@ self.addEventListener("fetch", e => {
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => { const c = r.clone(); caches.open(CACHE).then(k => k.put(req, c)); return r; })));
 });
 
-// Toucher la notification d'un minuteur ramène dans l'appli
+// Toucher la notification d'un minuteur rouvre l'appli sur la recette et l'étape en cours
 self.addEventListener("notificationclick", e => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || "./";
+  const d = e.notification.data || {};
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(cs => {
-    for (const c of cs) { if ("focus" in c) return c.focus(); }
-    return self.clients.openWindow(url);
+    for (const c of cs) { if ("focus" in c) { c.postMessage({ timer: d.timer }); return c.focus(); } }
+    return self.clients.openWindow(d.url || "./");
   }));
 });
