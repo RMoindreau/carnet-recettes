@@ -69,6 +69,7 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .empty{margin-top:56px;font-style:italic;color:var(--soft);font-size:19px}
 .foot{margin-top:56px;padding-top:14px;border-top:1px solid var(--rule);display:flex;gap:22px;flex-wrap:wrap;font-size:15px}
 .note{font-size:14px;color:var(--soft);font-style:italic}
+.resume{margin-top:22px;padding:16px 18px;background:var(--wash)}.resume p{margin:0 0 4px}.resume .acts{margin-top:8px}
 .mlinks{display:flex;flex-direction:column;align-items:flex-end}
 .sadd{display:flex;gap:14px;align-items:flex-end;margin-top:22px}.sadd .in{flex:1}
 .shop{list-style:none;margin:10px 0 0;padding:0}
@@ -304,7 +305,7 @@ async function removeR(id){
   if(FB){FB.deleteDoc(FB.doc(FB.db,"recipes",id)).catch(failWrite);recipes=recipes.filter(x=>x.id!==id)}
   else{const l=local.load().filter(x=>x.id!==id);local.put(l);recipes=l}
 }
-function onData(){ready=true;if(view==="list"||view==="detail"||view==="backup") render()}
+function onData(){ready=true;if(view==="list"||view==="detail"||view==="backup") render();if(pendingCook==="?"){const p=getProg();pendingCook=p?p.id:null}if(pendingCook&&byId(pendingCook)&&location.hash==="#cuisine"&&cookEl.hidden){cur=pendingCook;pendingCook=null;openCook(resumePos(cur))}}
 const V="13.4.0",G="https://www.gstatic.com/firebasejs/"+V+"/";
 async function boot(){
   const cfg=window.FIREBASE_CONFIG;
@@ -458,6 +459,13 @@ function renderShop(){
     toast("Liste vidée.",()=>{shopWrite(gone.map(x=>{const d=Object.assign({},x);delete d.id;return {id:x.id,data:d}}));renderShop()})};
 }
 
+/* ---------- cooking progress ---------- */
+const LSC="carnet-cuisine";
+function getProg(){try{const p=JSON.parse(localStorage.getItem(LSC)||"null");if(!p||Date.now()-p.at>36*3600000||!byId(p.id))return null;return p}catch(e){return null}}
+function setProg(p){try{p?localStorage.setItem(LSC,JSON.stringify(p)):localStorage.removeItem(LSC)}catch(e){}}
+function progLabel(p){const r=byId(p.id),ns=(r.steps||[]).length;return p.pos.k==="s"?"étape "+p.pos.n+" sur "+ns:p.pos.k==="i"?"aux ingrédients":"au début"}
+let pendingCook=null;
+
 /* ---------- theme ---------- */
 const isDark=()=>document.documentElement.dataset.theme==="dark";
 const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
@@ -486,7 +494,7 @@ function route(){
   const v=["recette","cuisine","edition","nouvelle","sauvegarde","courses"].includes(h)?h:"list";
   if(v!=="cuisine"&&!cookEl.hidden) closeCook(true);
   if(v==="recette"){if(!byId(cur)&&ready) return go("list");view="detail"}
-  else if(v==="cuisine"){view="detail";if(byId(cur)){render();openCook();return}}
+  else if(v==="cuisine"){view="detail";if(byId(cur)){render();openCook(resumePos(cur));return}pendingCook=cur||"?"}
   else if(v==="edition"){view="edit";draft=null}
   else if(v==="nouvelle"){view="edit";cur=null;draft=null}
   else if(v==="sauvegarde") view="backup";
@@ -514,6 +522,7 @@ function renderList(){
     <div class="mlinks">${canWrite?'<button class="lnk" id="add">Écrire une recette</button>':""}<button class="lnk" id="sh">Courses${shop.filter(x=>!x.done).length?" ("+shop.filter(x=>!x.done).length+")":""}</button></div></div>
     ${recipes.length||q?`<input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Chercher une recette ou un ingrédient" value="${esc(q)}" aria-label="Rechercher une recette ou un ingrédient">`:""}${q&&ready?`<p class="note qn">${list.length?plural(list.length,"recette")+" trouvée"+(list.length>1?"s":""):"Aucune recette trouvée"}<button class="lnk" id="qx">Effacer</button></p>`:""}
     ${loadNote?`<p class="note">${esc(loadNote)}</p>`:""}
+    ${(()=>{const p=ready&&getProg();if(!p)return "";const r=byId(p.id);return `<div class="resume tone" style="--c:${COL[catKey(r.cat)]}"><p><span class="it quiet">En cours</span><br><b>${esc(r.title)}</b>, ${progLabel(p)}</p><div class="acts"><button class="solid" id="rsm">Reprendre</button><button class="lnk quiet" id="rsx">Oublier</button></div></div>`})()}
     ${!ready?"":chapters.length?chapters.map(([l,rs])=>`<section class="chap tone" style="--c:${COL[catKey(rs[0].cat)]}"><h2>${l}</h2>${rs.map(entry).join("")}</section>`).join(""):
       recipes.length?`<p class="empty">Rien qui ressemble à « ${esc(q)} ».</p>`:`<p class="empty">Commence par la recette que tu fais le plus souvent, celle que tu connais par cœur.</p>`}
     <div class="foot"><button class="lnk quiet" id="th">${isDark()?"Thème clair":"Thème sombre"}</button><button class="lnk quiet" id="bk">Sauvegarder ou importer le carnet</button>${user?`<button class="lnk quiet" id="lo">Se déconnecter (${esc(user.email)})</button>`:""}</div>
@@ -524,6 +533,8 @@ function renderList(){
   app.querySelectorAll(".entry").forEach(b=>b.onclick=()=>{const r=byId(b.dataset.id);serves=r.serves||4;go("recette",r.id)});
   const a=document.getElementById("add");if(a)a.onclick=()=>go("nouvelle");
   document.getElementById("sh").onclick=()=>go("courses");
+  const rsm=document.getElementById("rsm");if(rsm)rsm.onclick=()=>{const p=getProg();if(p)go("cuisine",p.id)};
+  const rsx=document.getElementById("rsx");if(rsx)rsx.onclick=()=>{setProg(null);renderList()};
   document.getElementById("bk").onclick=()=>go("sauvegarde");
   const lo=document.getElementById("lo");if(lo)lo.onclick=logout;
   document.getElementById("th").onclick=()=>{toggleTheme();renderList()};
@@ -548,7 +559,7 @@ function renderDetail(){
     <button class="lnk crumb" id="back">‹ Recettes</button>
     <header class="rhead"><div class="k">${CAT1[catKey(r.cat)]}${r.time?" · "+esc(r.time):""}</div><h1>${esc(r.title)}</h1>
     ${forCtl("for")}
-    <div class="acts"><button class="solid" id="cook1">Cuisiner</button><button class="lnk" id="tosh">Ajouter aux courses</button>${canWrite?'<button class="lnk" id="ed">Modifier</button>':""}</div></header>
+    <div class="acts">${(()=>{const p=getProg();return p&&p.id===r.id&&p.pos.k!=="c"?`<button class="solid" id="cook1">Reprendre ${p.pos.k==="s"?"à l'étape "+p.pos.n:"la recette"}</button><button class="lnk" id="restart">Recommencer</button>`:'<button class="solid" id="cook1">Cuisiner</button>'})()}<button class="lnk" id="tosh">Ajouter aux courses</button>${canWrite?'<button class="lnk" id="ed">Modifier</button>':""}</div></header>
     </div></div><main class="page">
     <h2 class="sec-t">Ingrédients</h2>${ingList(r,k)}
     <hr>
@@ -558,6 +569,7 @@ function renderDetail(){
   </main></div>`;
   document.getElementById("back").onclick=()=>go("list");
   document.getElementById("cook1").onclick=()=>go("cuisine");
+  const rs=document.getElementById("restart");if(rs)rs.onclick=()=>{setProg(null);go("cuisine")};
   document.getElementById("tosh").onclick=()=>addRecipeToShop(r,k);
   const e=document.getElementById("ed");if(e)e.onclick=()=>go("edition");
   app.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{serves=Math.max(1,Math.min(40,serves+ +b.dataset.s));renderDetail()});
@@ -650,12 +662,13 @@ const LST="carnet-minuteurs";
 let timers=(()=>{try{return JSON.parse(localStorage.getItem(LST)||"[]").filter(t=>!t.done||Date.now()-t.end<3600000)}catch(e){return []}})();
 const saveTimers=()=>{try{localStorage.setItem(LST,JSON.stringify(timers.map(t=>({id:t.id,label:t.label,recipe:t.recipe,end:t.end,done:t.done}))))}catch(e){}};
 const activeTimers=()=>timers.some(t=>!t.done);
-function openCook(){
+function resumePos(id){const p=getProg();if(p&&p.id===id){serves=p.serves;return p.pos}return null}
+function openCook(pos){
   const r=byId(cur);if(!r)return;
   document.getElementById("ctitle").textContent=r.title;
   cookEl.className="tone";cookEl.style.setProperty("--c",COL[catKey(r.cat)]);cookEl.hidden=false;document.body.style.overflow="hidden";
   try{const de=document.documentElement;if(de.requestFullscreen&&!document.fullscreenElement)de.requestFullscreen().catch(()=>{})}catch(e){}
-  askWake();buildDeck(0);
+  askWake();buildDeck(pos||0);
 }
 async function askWake(){try{if("wakeLock" in navigator){wake=await navigator.wakeLock.request("screen");wake.addEventListener("release",()=>{wake=null})}}catch(e){wake=null}
   const w=document.getElementById("wk");if(w)w.textContent=wake?"L'écran restera allumé.":"Si l'écran s'éteint, allonge sa mise en veille.";}
@@ -689,6 +702,7 @@ function paginate(r,k){
   return pages;
 }
 function buildDeck(at){
+  let posObj=typeof at==="object"&&at?at:null;if(posObj)at=0;
   const r=byId(cur);if(!r)return;
   const k=serves/(r.serves||serves);
   deck.innerHTML="";
@@ -709,7 +723,8 @@ function buildDeck(at){
   deck.innerHTML=h;slides=deck.children.length;
   deck.querySelectorAll("[data-s]").forEach(b=>b.onclick=e=>{e.stopPropagation();serves=Math.max(1,Math.min(40,serves+ +b.dataset.s));buildDeck(0)});
   deck.querySelectorAll("[data-t]").forEach(b=>b.onclick=e=>{e.stopPropagation();startTimer(+b.dataset.t,b.dataset.l,r.title)});
-  const d=document.getElementById("cdone");if(d)d.onclick=e=>{e.stopPropagation();closeCook()};
+  if(posObj){const nIng=pages.length;at=posObj.k==="s"?Math.min(nIng+posObj.n,nIng+steps.length):posObj.k==="i"?Math.min(posObj.p||1,nIng):0}
+  const d=document.getElementById("cdone");if(d)d.onclick=e=>{e.stopPropagation();setProg(null);closeCook()};
   requestAnimationFrame(()=>{fitAll();deck.scrollTo({left:at*deck.clientWidth,behavior:"instant"});upd()});
 }
 function fitAll(){
@@ -729,6 +744,10 @@ function upd(){
   const nIng=deck.querySelectorAll(".cing").length,ns=(r.steps||[]).length;
   document.getElementById("cpl").textContent=i===0?"":i<=nIng?"Ingrédients":i<=nIng+ns?"Étape "+(i-nIng)+" sur "+ns:"Fin";
   document.getElementById("cbar").style.width=(slides>1?i/(slides-1)*100:0)+"%";
+  if(cookEl.hidden)return;
+  const pos=i===0?{k:"c"}:i<=nIng?{k:"i",p:i}:i<=nIng+ns?{k:"s",n:i-nIng}:{k:"e"};
+  if(pos.k==="e")setProg(null);
+  else if(pos.k!=="c"||(getProg()&&getProg().id===r.id))setProg({id:r.id,serves,pos,at:Date.now()});
 }
 deck.addEventListener("scroll",()=>requestAnimationFrame(upd),{passive:true});
 deck.addEventListener("click",e=>{
