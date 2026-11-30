@@ -1,6 +1,6 @@
 {
-  "name": "Carnet de recettes",
-  "short_name": "Recettes",
+  "name": "Faitout",
+  "short_name": "Faitout",
   "description": "Le carnet de recettes de la famille",
   "lang": "fr",
   "start_url": "./",
@@ -10,8 +10,23 @@
   "background_color": "#fcf9f3",
   "theme_color": "#fcf9f3",
   "icons": [
-    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

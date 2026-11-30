@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Carnet de recettes</title>
+<title>Faitout</title>
 <meta name="theme-color" content="#fcf9f3" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1c1916" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -354,8 +354,8 @@ async function login(){
 function logout(){if(FB)FB.U.signOut(FB.auth)}
 function renderLogin(){
   app.innerHTML=`<main class="page login">
-    <h1>Recettes</h1>
-    <p class="sub">Le carnet de la famille.</p>
+    <h1>Faitout</h1>
+    <p class="sub">Le carnet de recettes de la famille.</p>
     ${denied?`<p class="warn">Le compte ${esc(user&&user.email)} n'a pas accès à ce carnet.</p>`:""}
     <div class="acts"><button class="solid" id="li">${denied?"Changer de compte":"Se connecter avec Google"}</button></div>
     ${loadNote?`<p class="note">${esc(loadNote)}</p>`:""}
@@ -526,7 +526,7 @@ function route(){
   render();window.scrollTo(0,0);
 }
 function render(){
-  if(mode==="db"&&!FB&&ready){app.innerHTML=`<main class="page login"><h1>Recettes</h1><p class="note">${esc(loadNote)}</p><div class="acts"><button class="solid" id="rl">Réessayer</button></div></main>`;document.getElementById("rl").onclick=()=>location.reload();return}
+  if(mode==="db"&&!FB&&ready){app.innerHTML=`<main class="page login"><h1>Faitout</h1><p class="note">${esc(loadNote)}</p><div class="acts"><button class="solid" id="rl">Réessayer</button></div></main>`;document.getElementById("rl").onclick=()=>location.reload();return}
   if(needLogin||denied){renderLogin();return}
   if(view==="list") renderList();
   else if(view==="detail") renderDetail();
@@ -541,7 +541,7 @@ function renderList(){
     .sort((a,b)=>norm(a.title).localeCompare(norm(b.title)));
   const chapters=CATS.map(([k,l])=>[l,list.filter(r=>catKey(r.cat)===k)]).filter(c=>c[1].length);
   app.innerHTML=`<main class="page">
-    <div class="mast"><div><h1>Recettes</h1><p class="sub">${ready?(recipes.length?plural(recipes.length,"recette")+" dans le carnet":"Un carnet encore vierge"):"Ouverture du carnet…"}</p></div>
+    <div class="mast"><div><h1>Faitout</h1><p class="sub">${ready?(recipes.length?plural(recipes.length,"recette")+" dans le carnet":"Un carnet encore vierge"):"Ouverture du carnet…"}</p></div>
     <div class="mlinks">${canWrite?'<button class="lnk" id="add">Écrire une recette</button>':""}<button class="lnk" id="sh">Courses${shop.filter(x=>!x.done).length?" ("+shop.filter(x=>!x.done).length+")":""}</button></div></div>
     ${recipes.length||q?`<input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Chercher une recette ou un ingrédient" value="${esc(q)}" aria-label="Rechercher une recette ou un ingrédient">`:""}${q&&ready?`<p class="note qn">${list.length?plural(list.length,"recette")+" trouvée"+(list.length>1?"s":""):"Aucune recette trouvée"}<button class="lnk" id="qx">Effacer</button></p>`:""}
     ${loadNote?`<p class="note">${esc(loadNote)}</p>`:""}
