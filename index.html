@@ -7,6 +7,13 @@
 <meta name="theme-color" content="#fcf9f3" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1c1916" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+// Thème choisi : appliqué avant l'affichage pour éviter un flash
+(function(){var t=null;try{t=localStorage.getItem("carnet-theme")}catch(e){}
+var dark=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;
+document.documentElement.dataset.theme=dark?"dark":"light";
+document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.removeAttribute("media");m.content=dark?"#1c1916":"#fcf9f3"});})();
+</script>
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -113,6 +120,7 @@ textarea.in:focus{border-color:var(--ink)}
 #cook{position:fixed;inset:0;z-index:30;background:var(--cbg);display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 #cook[hidden]{display:none}
 .ctop{display:flex;align-items:center;gap:14px;padding:max(6px,env(safe-area-inset-top)) max(22px,5vw) 0;min-height:56px}
+.thm{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;color:var(--soft);flex:none}.thm svg{width:22px;height:22px}
 .ctop .t{flex:1;font-style:italic;color:var(--soft);font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .timers{display:flex;gap:14px;overflow-x:auto}
 .tmr{flex:none;min-height:44px;font-variant-numeric:lining-nums tabular-nums;font-size:20px;font-weight:600;border-bottom:2px solid var(--ink);white-space:nowrap}
@@ -167,6 +175,7 @@ textarea.in:focus{border-color:var(--ink)}
     <button class="lnk" id="cclose">Fermer</button>
     <div class="t" id="ctitle"></div>
     <div class="timers" id="timers"></div>
+    <button class="thm" id="cthm"></button>
   </div>
   <div class="deck" id="deck"></div>
   <div class="cfoot">
@@ -328,6 +337,19 @@ function renderLogin(){
   document.getElementById("li").onclick=async()=>{if(denied){await FB.U.signOut(FB.auth)}login()};
 }
 
+/* ---------- theme ---------- */
+const isDark=()=>document.documentElement.dataset.theme==="dark";
+const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
+const MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z"/></svg>';
+function syncThemeBtn(){const b=document.getElementById("cthm");b.innerHTML=isDark()?SUN:MOON;b.setAttribute("aria-label",isDark()?"Passer en thème clair":"Passer en thème sombre")}
+function toggleTheme(){
+  const t=isDark()?"light":"dark";document.documentElement.dataset.theme=t;
+  try{localStorage.setItem("carnet-theme",t)}catch(e){}
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.content=t==="dark"?"#1c1916":"#fcf9f3");
+  syncThemeBtn();
+}
+document.getElementById("cthm").onclick=toggleTheme;syncThemeBtn();
+
 /* ---------- views ---------- */
 let view="list",cur=null,serves=4,q="",draft=null;
 const byId=id=>recipes.find(r=>r.id===id);
@@ -371,7 +393,7 @@ function renderList(){
     ${loadNote?`<p class="note">${esc(loadNote)}</p>`:""}
     ${!ready?"":chapters.length?chapters.map(([l,rs])=>`<section class="chap tone" style="--c:${COL[catKey(rs[0].cat)]}"><h2>${l}</h2>${rs.map(entry).join("")}</section>`).join(""):
       recipes.length?`<p class="empty">Rien qui ressemble à « ${esc(q)} ».</p>`:`<p class="empty">Commence par la recette que tu fais le plus souvent, celle que tu connais par cœur.</p>`}
-    <div class="foot"><button class="lnk quiet" id="bk">Sauvegarder ou importer le carnet</button>${user?`<button class="lnk quiet" id="lo">Se déconnecter (${esc(user.email)})</button>`:""}</div>
+    <div class="foot"><button class="lnk quiet" id="th">${isDark()?"Thème clair":"Thème sombre"}</button><button class="lnk quiet" id="bk">Sauvegarder ou importer le carnet</button>${user?`<button class="lnk quiet" id="lo">Se déconnecter (${esc(user.email)})</button>`:""}</div>
   </main>`;
   const qi=document.getElementById("q");
   const qx=document.getElementById("qx");if(qx)qx.onclick=()=>{q="";renderList();const n=document.getElementById("q");if(n)n.focus()};
@@ -380,6 +402,7 @@ function renderList(){
   const a=document.getElementById("add");if(a)a.onclick=()=>go("nouvelle");
   document.getElementById("bk").onclick=()=>go("sauvegarde");
   const lo=document.getElementById("lo");if(lo)lo.onclick=logout;
+  document.getElementById("th").onclick=()=>{toggleTheme();renderList()};
 }
 function qTerms(){return norm(q).replace(/[’']/g," ").split(/\s+/).filter(t=>t.length>1&&!["de","du","des","la","le","les","et","au","aux","un","une"].includes(t)).map(t=>t.length>3?t.replace(/(s|x)$/,""):t)}
 function entry(r){
