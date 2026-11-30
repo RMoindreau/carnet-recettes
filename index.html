@@ -70,6 +70,35 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .foot{margin-top:56px;padding-top:14px;border-top:1px solid var(--rule);display:flex;gap:22px;flex-wrap:wrap;font-size:15px}
 .note{font-size:14px;color:var(--soft);font-style:italic}
 .resume{margin-top:22px;padding:16px 18px;background:var(--wash)}.resume p{margin:0 0 4px}.resume .acts{margin-top:8px}
+.atable{font-size:clamp(36px,9vw,54px)}
+.atable input{font:inherit;color:var(--cv);background:transparent;border:0;border-bottom:1px solid var(--rule);width:auto;max-width:5.2em;padding:0}
+.atable input::-webkit-calendar-picker-indicator{display:none}
+.mitems{list-style:none;margin:22px 0 0;padding:0}
+.mitems li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 0;border-bottom:1px solid var(--rule)}
+.mitems .mt{flex:1 1 100%;font-family:"Cormorant Garamond",Garamond,serif;font-weight:600;font-size:24px;color:var(--cv)}
+.mp{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:lining-nums}
+.mp button{width:36px;height:36px;border-radius:50%;border:1px solid var(--rule);font-size:18px}
+.mp b{min-width:1.6em;text-align:center}.mp::after{content:"pers.";color:var(--soft);font-style:italic;font-size:15px}
+.mat{font-style:italic;color:var(--soft);font-size:15px;flex:1}
+.mat input{font:inherit;font-style:normal;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--rule);margin-left:4px}
+.madd{margin-top:18px}
+#frise{margin-top:26px;min-height:0;position:relative}
+#frise svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#frise .gl{stroke:var(--rule);stroke-width:1}
+#frise .tk{fill:var(--soft);font-size:12px;font-family:Literata,Georgia,serif}
+#frise .rl{font-size:15px;font-family:"Cormorant Garamond",Garamond,serif;font-weight:600}
+#frise .sv{fill:var(--bg);stroke-width:2.5}
+#frise .now{stroke:var(--ink);stroke-width:1.5;stroke-dasharray:3 3}
+.dero{list-style:none;margin:0;padding:0}
+.dero li{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.dero .h{font-weight:600;font-size:20px;font-variant-numeric:lining-nums tabular-nums;white-space:nowrap}
+.dero .who{display:block;font-style:italic;font-size:15px}
+.dero .tx{display:block}
+.dero .dur{color:var(--soft);font-size:14px;font-style:italic;text-align:left;min-height:32px;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:4px}
+.ded{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:6px;font-size:15px}
+.ded input{width:4.5em;font:inherit;background:transparent;border:0;border-bottom:1px solid var(--ink);text-align:right}
+.dero .dur.nb{text-decoration:none}
+.dero .serve .tx{font-family:"Cormorant Garamond",Garamond,serif;font-size:24px}
 .mlinks{display:flex;flex-direction:column;align-items:flex-end}
 .sadd{display:flex;gap:14px;align-items:flex-end;margin-top:22px}.sadd .in{flex:1}
 .shop{list-style:none;margin:10px 0 0;padding:0}
@@ -305,7 +334,7 @@ async function removeR(id){
   if(FB){FB.deleteDoc(FB.doc(FB.db,"recipes",id)).catch(failWrite);recipes=recipes.filter(x=>x.id!==id)}
   else{const l=local.load().filter(x=>x.id!==id);local.put(l);recipes=l}
 }
-function onData(){ready=true;if(view==="list"||view==="detail"||view==="backup") render();if(pendingCook==="?"){const p=getProg();pendingCook=p?p.id:null}if(pendingCook&&byId(pendingCook)&&location.hash==="#cuisine"&&cookEl.hidden){cur=pendingCook;pendingCook=null;openCook(resumePos(cur))}}
+function onData(){ready=true;if(view==="list"||view==="detail"||view==="backup"||(view==="meal"&&!mealEdit)) render();if(pendingCook==="?"){const p=getProg();pendingCook=p?p.id:null}if(pendingCook&&byId(pendingCook)&&location.hash==="#cuisine"&&cookEl.hidden){cur=pendingCook;pendingCook=null;openCook(resumePos(cur))}}
 const V="13.4.0",G="https://www.gstatic.com/firebasejs/"+V+"/";
 async function boot(){
   const cfg=window.FIREBASE_CONFIG;
@@ -338,6 +367,8 @@ async function boot(){
         if(view==="shop")renderShop();else if(view==="list"&&!needLogin&&!denied)renderList();
       },err=>{shopOk=false;if(view==="shop")renderShop()});
       if(unsubAisle)unsubAisle();
+      if(unsubMeal)unsubMeal();
+      unsubMeal=F.onSnapshot(F.doc(db,"repas","actuel"),d=>{if(d.exists()){const v=d.data();meal={at:v.at||"20:00",items:Array.isArray(v.items)?v.items:[]}}if(view==="meal"&&!mealEdit&&!(document.activeElement&&/^(mt|madd)$|data-mat/.test(document.activeElement.id)))renderMeal()},()=>{});
       unsubAisle=F.onSnapshot(F.doc(db,"reglages","rayons"),d=>{aisleOver=(d.exists()&&d.data().map)||{};if(view==="shop")renderShop()},()=>{});
     });
   }catch(e){loadNote="Le carnet n'a pas pu démarrer. Vérifie ta connexion puis rouvre l'appli.";ready=true;render()}
@@ -482,6 +513,140 @@ function shopText(){
   return L.join("\n");
 }
 
+/* ---------- meal timeline (« À table ») ---------- */
+const WAIT_RE=/(four|enfourn|°|repos|reposer|refriger|frigo|mariner|marinade|lever|pousse|refroidir|tiedir|mijot|laisser|congel|infuser|gril|cuire a blanc)/;
+const BUSY_RE=/(en remuant|sans cesser|en fouettant|en melangeant|surveill)/;
+function stepTimes(r){
+  const st=r.steps||[],saved=Array.isArray(r.stepTimes)?r.stepTimes:[];
+  const inf=st.map(t=>{const n=norm(t),d=findTime(t);
+    if(/prechauff/.test(n))return {a:0,w:0,known:true,pre:true};
+    const oven=/(enfourn|au four|four a |four pour|°|gril|cuire a blanc)/.test(n)&&!/(hors du four|sortir du four|sortez du four)/.test(n);
+    if(d>0&&WAIT_RE.test(n)&&!BUSY_RE.test(n))return {a:2,w:d,known:true,oven};
+    return {a:d||0,w:0,known:d>0}});
+  const unk=inf.filter(x=>!x.known);
+  if(unk.length){
+    const total=findTime(r.time||""),known=inf.reduce((s,x)=>s+(x.known?x.a+x.w:0),0);
+    const lens=st.map(t=>t.split(/\s+/).length),sum=inf.reduce((s,x,i)=>s+(x.known?0:lens[i]),0)||1;
+    const rem=total>known?total-known:unk.length*5;
+    inf.forEach((x,i)=>{if(!x.known)x.a=Math.max(Math.min(20,Math.max(3,Math.round(lens[i]/3))),Math.min(30,Math.round(rem*lens[i]/sum)))});
+  }
+  return inf.map((x,i)=>saved[i]&&typeof saved[i].a==="number"&&!x.pre?{a:saved[i].a,w:saved[i].w||0,user:true,known:true,oven:x.oven}:x);
+}
+const hm=m=>{m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
+const toMin=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||"");return m?(+m[1])*60+(+m[2]):1200};
+function perms(a){if(a.length<=1)return [a];if(a.length>5)return [a];const out=[];a.forEach((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).forEach(p=>out.push([x].concat(p))));return out}
+function schedule(items){
+  let best=null;
+  for(const order of perms(items)){
+    const busy=[],oven=[],ev=[];
+    for(const it of order){
+      const r=byId(it.id);if(!r)continue;
+      const T=stepTimes(r);let E=toMin(it.at||meal.at);const mine=[];
+      for(let i=T.length-1;i>=0;i--){
+        const t=T[i];if(t.pre)continue;
+        const {a,w}=t;let aEnd=E-w;
+        for(let g=0;g<300;g++){
+          let lim=aEnd;
+          if(a>0){const c=busy.find(b=>b.s<aEnd&&aEnd-a<b.e);if(c)lim=Math.min(lim,c.s)}
+          if(t.oven&&w>0){const o=oven.find(x=>x.s<aEnd+w&&aEnd<x.e);if(o)lim=Math.min(lim,o.s-w)}
+          if(lim===aEnd)break;aEnd=lim;
+        }
+        const aStart=aEnd-a;
+        if(a>0)busy.push({s:aStart,e:aEnd});
+        if(t.oven&&w>0)oven.push({s:aEnd,e:aEnd+w});
+        const e={id:r.id,i,a,w,s:aStart,ae:aEnd,we:aEnd+w,est:!t.known,oven:t.oven};ev.push(e);mine.push(e);
+        E=aStart;
+      }
+      T.forEach((t,i)=>{if(!t.pre)return;const nx=mine.filter(e=>e.i>i&&e.oven).sort((x,y)=>x.i-y.i)[0];
+        const at=nx?nx.ae-15:(mine.filter(e=>e.i>i).sort((x,y)=>x.i-y.i)[0]||{s:E}).s;ev.push({id:r.id,i,a:0,w:0,s:at,ae:at,we:at,pre:true})});
+    }
+    const start=Math.min(...ev.map(e=>e.s));
+    if(!best||start>best.start)best={start,ev};
+  }
+  if(best){
+    const serves=[...new Set(items.map(x=>x.at||meal.at))];
+    for(const at of serves)best.ev.push({serve:true,s:toMin(at),ids:items.filter(x=>(x.at||meal.at)===at).map(x=>x.id)});
+    best.ev.sort((x,y)=>x.s-y.s||(x.serve?1:0)-(y.serve?1:0)||x.ae-y.ae);
+  }
+  return best||{start:0,ev:[]};
+}
+let meal={at:"20:00",items:[]},mealEdit=null,unsubMeal=null;
+const LSM="carnet-repas";
+if(!window.FIREBASE_CONFIG||!window.FIREBASE_CONFIG.apiKey){try{meal=JSON.parse(localStorage.getItem(LSM)||"null")||meal}catch(e){}}
+function saveMeal(){
+  if(FB)FB.F.setDoc(FB.F.doc(FB.db,"repas","actuel"),JSON.parse(JSON.stringify(meal))).catch(failWrite);
+  else{try{localStorage.setItem(LSM,JSON.stringify(meal))}catch(e){}}
+}
+function drawFrise(sch){
+  const fig=document.getElementById("frise");if(!fig)return;
+  const svg=fig.querySelector("svg"),W=fig.clientWidth;
+  const ids=meal.items.map(x=>x.id).filter(id=>byId(id));
+  const ends=meal.items.map(x=>toMin(x.at||meal.at));
+  const t0=Math.floor((sch.start-5)/15)*15,t1=Math.ceil((Math.max(...ends)+5)/15)*15,span=Math.max(30,t1-t0);
+  const X=m=>(m-t0)/span*W,ROW=58,H=ids.length*ROW+30;
+  fig.style.height=H+"px";
+  const step=span>240?60:span>100?30:15;let g="";
+  for(let m=Math.ceil(t0/step)*step;m<=t1;m+=step){const x=X(m);g+=`<line x1="${x}" x2="${x}" y1="0" y2="${H-22}" class="gl"/>`;
+    if(W>=420||m%(step*2)===0)g+=`<text x="${x}" y="${H-6}" text-anchor="middle" class="tk">${hm(m)}</text>`}
+  ids.forEach((id,k)=>{const r=byId(id),c=COL[catKey(r.cat)],y=k*ROW;
+    g+=`<text x="2" y="${y+16}" class="rl" style="fill:${c}">${esc(r.title)}</text>`;
+    for(const e of sch.ev.filter(e=>e.id===id&&!e.pre&&!e.serve)){
+      if(e.a>0)g+=`<rect x="${X(e.s)}" y="${y+24}" width="${Math.max(2,X(e.ae)-X(e.s))}" height="18" rx="2" style="fill:${c}"/>`;
+      if(e.w>0)g+=`<rect x="${X(e.ae)}" y="${y+28}" width="${Math.max(2,X(e.we)-X(e.ae))}" height="10" rx="2" style="fill:${c}" opacity=".28"/>`;
+    }
+    const sx=X(toMin(meal.items.find(x=>x.id===id).at||meal.at));
+    g+=`<circle cx="${sx}" cy="${y+33}" r="5" class="sv" style="stroke:${c}"/>`;
+  });
+  const now=new Date(),nm=now.getHours()*60+now.getMinutes();
+  if(nm>=t0&&nm<=t1)g+=`<line x1="${X(nm)}" x2="${X(nm)}" y1="0" y2="${H-22}" class="now"/>`;
+  svg.innerHTML=g;
+}
+let friseRO=null;
+function renderMeal(){
+  const avail=recipes.filter(r=>!meal.items.some(x=>x.id===r.id)&&(r.steps||[]).length).sort((a,b)=>norm(a.title).localeCompare(norm(b.title)));
+  meal.items=meal.items.filter(x=>byId(x.id));
+  const sch=meal.items.length?schedule(meal.items):null;
+  const first=sch&&sch.ev.length?sch.ev[0].s:null;
+  app.innerHTML=`<main class="page">
+    <button class="lnk crumb" id="back">‹ Recettes</button>
+    <header class="rhead"><h1 class="atable">À table à <input type="time" id="mt" value="${esc(meal.at)}" aria-label="Heure du repas"></h1>
+    <p class="sub">${first!=null?`Commence à <b>${hm(first)}</b>.`:"Choisis les plats du repas : l'appli calcule quand commencer chaque étape."}</p></header>
+    <ul class="mitems">${meal.items.map(x=>{const r=byId(x.id);return `<li class="tone" style="--c:${COL[catKey(r.cat)]}"><span class="mt">${esc(r.title)}</span>
+      <span class="mp"><button data-ms="${esc(x.id)}" data-d="-1" aria-label="Une personne de moins">−</button><b>${x.serves||r.serves||4}</b><button data-ms="${esc(x.id)}" data-d="1" aria-label="Une personne de plus">+</button></span>
+      <label class="mat">servi à <input type="time" data-mat="${esc(x.id)}" value="${esc(x.at||meal.at)}"></label>
+      <button class="sx" data-mx="${esc(x.id)}" aria-label="Retirer ${esc(r.title)} du repas">×</button></li>`}).join("")}</ul>
+    ${avail.length?`<label class="fld madd"><span>Ajouter un plat</span><select class="in" id="madd"><option value="">Choisir une recette…</option>${avail.map(r=>`<option value="${esc(r.id)}">${esc(r.title)}</option>`).join("")}</select></label>`:""}
+    ${sch&&sch.ev.length?`<div class="fig" id="frise"><svg aria-label="Frise du repas"></svg></div>
+    <p class="note">Barre pleine : tu es occupé. Barre claire : ça cuit ou ça repose, tu as les mains libres.</p>
+    <h2 class="sec-t" style="margin-top:28px">Déroulé</h2>
+    <ol class="dero">${sch.ev.map(e=>{
+      if(e.serve){const ts=e.ids.map(id=>byId(id)).filter(Boolean).map(r=>r.title);return `<li class="serve"><span class="h">${hm(e.s)}</span><div><span class="tx"><b>À table</b></span><span class="who">${esc(ts.join(", "))}</span></div></li>`}
+      const r=byId(e.id),c=COL[catKey(r.cat)],k=`${e.id}|${e.i}`;
+      if(e.pre)return `<li><span class="h">${hm(e.s)}</span><div><span class="who" style="color:${c}">${esc(r.title)}, étape ${e.i+1}</span><span class="tx">${esc(r.steps[e.i])}</span><span class="dur nb">environ 15 min avant d'enfourner</span></div></li>`;
+      return `<li><span class="h">${hm(e.s)}</span><div><span class="who" style="color:${c}">${esc(r.title)}, étape ${e.i+1}</span><span class="tx">${esc(r.steps[e.i])}</span>
+      <button class="dur" data-k="${esc(k)}">${e.a?e.a+" min":""}${e.a&&e.w?" puis ":""}${e.w?`${e.w} min d'attente, jusqu'à ${hm(e.we)}`:""}${e.oven&&e.w?" · four":""}${e.est?" · estimé":""}</button>
+      ${mealEdit===k?`<span class="ded"><label>Actif <input type="number" min="0" max="600" inputmode="numeric" id="ea" value="${e.a}"> min</label><label>Attente <input type="number" min="0" max="1440" inputmode="numeric" id="ew" value="${e.w}"> min</label><button class="lnk" id="eok">Enregistrer</button></span>`:""}</div></li>`}).join("")}
+</ol>
+    <div class="foot"><button class="lnk" id="mshop">Ajouter tout le repas aux courses</button><button class="lnk del" id="mclr">Effacer le repas</button></div>`:""}
+  </main>`;
+  document.getElementById("back").onclick=()=>go("list");
+  document.getElementById("mt").onchange=e=>{const old=meal.at;meal.at=e.target.value||"20:00";meal.items.forEach(x=>{if(!x.at||x.at===old)x.at=meal.at});saveMeal();renderMeal()};
+  const ma=document.getElementById("madd");if(ma)ma.onchange=()=>{const r=byId(ma.value);if(!r)return;meal.items.push({id:r.id,serves:r.serves||4,at:meal.at});saveMeal();renderMeal()};
+  app.querySelectorAll("[data-ms]").forEach(b=>b.onclick=()=>{const x=meal.items.find(y=>y.id===b.dataset.ms);x.serves=Math.max(1,Math.min(40,(x.serves||4)+ +b.dataset.d));saveMeal();renderMeal()});
+  app.querySelectorAll("[data-mat]").forEach(i=>i.onchange=()=>{const x=meal.items.find(y=>y.id===i.dataset.mat);x.at=i.value||meal.at;saveMeal();renderMeal()});
+  app.querySelectorAll("[data-mx]").forEach(b=>b.onclick=()=>{meal.items=meal.items.filter(y=>y.id!==b.dataset.mx);saveMeal();renderMeal()});
+  app.querySelectorAll(".dur").forEach(b=>b.onclick=()=>{mealEdit=mealEdit===b.dataset.k?null:b.dataset.k;renderMeal()});
+  const ok=document.getElementById("eok");if(ok)ok.onclick=()=>{const [id,i]=mealEdit.split("|"),r=byId(id);if(!r)return;
+    const T=stepTimes(r),st=(Array.isArray(r.stepTimes)?r.stepTimes.slice():[]);while(st.length<T.length)st.push(null);
+    st[+i]={a:Math.max(0,parseInt(document.getElementById("ea").value)||0),w:Math.max(0,parseInt(document.getElementById("ew").value)||0)};
+    const rec=Object.assign({},r,{stepTimes:st.map(x=>x||null),updated:Date.now()});save(rec);mealEdit=null;renderMeal();toast("Durée retenue pour cette recette.")};
+  const ms=document.getElementById("mshop");if(ms)ms.onclick=()=>{let n=0;for(const x of meal.items){const r=byId(x.id);n+=mergeIntoShop((r.ingredients||[]).map(i=>Object.assign({},i,{k:(x.serves||r.serves||4)/(r.serves||4)})),r.title)}
+    toast(plural(n,"ingrédient")+" ajouté"+(n>1?"s":"")+" aux courses.",()=>go("courses"),"Voir la liste")};
+  const mc=document.getElementById("mclr");if(mc)mc.onclick=()=>{const old=JSON.parse(JSON.stringify(meal));meal={at:meal.at,items:[]};saveMeal();renderMeal();toast("Repas effacé.",()=>{meal=old;saveMeal();renderMeal()})};
+  if(friseRO){friseRO.disconnect();friseRO=null}
+  const fig=document.getElementById("frise");if(fig&&sch){drawFrise(sch);friseRO=new ResizeObserver(()=>drawFrise(sch));friseRO.observe(fig)}
+}
+
 /* ---------- cooking progress ---------- */
 const LSC="carnet-cuisine";
 function getProg(){try{const p=JSON.parse(localStorage.getItem(LSC)||"null");if(!p||Date.now()-p.at>36*3600000||!byId(p.id))return null;return p}catch(e){return null}}
@@ -514,7 +679,7 @@ function go(v,id){
 function route(){
   const h=location.hash.slice(1);
   if(!cur){try{cur=sessionStorage.getItem("cur")||null}catch(e){}}
-  const v=["recette","cuisine","edition","nouvelle","sauvegarde","courses"].includes(h)?h:"list";
+  const v=["recette","cuisine","edition","nouvelle","sauvegarde","courses","atable"].includes(h)?h:"list";
   if(v!=="cuisine"&&!cookEl.hidden) closeCook(true);
   if(v==="recette"){if(!byId(cur)&&ready) return go("list");view="detail"}
   else if(v==="cuisine"){view="detail";if(byId(cur)){render();openCook(resumePos(cur));return}pendingCook=cur||"?"}
@@ -522,6 +687,7 @@ function route(){
   else if(v==="nouvelle"){view="edit";cur=null;draft=null}
   else if(v==="sauvegarde") view="backup";
   else if(v==="courses") view="shop";
+  else if(v==="atable") view="meal";
   else view="list";
   render();window.scrollTo(0,0);
 }
@@ -533,6 +699,7 @@ function render(){
   else if(view==="edit") renderEdit();
   else if(view==="backup") renderBackup();
   else if(view==="shop") renderShop();
+  else if(view==="meal") renderMeal();
 }
 const plural=(n,w)=>n+" "+w+(n>1?"s":"");
 function renderList(){
@@ -542,7 +709,7 @@ function renderList(){
   const chapters=CATS.map(([k,l])=>[l,list.filter(r=>catKey(r.cat)===k)]).filter(c=>c[1].length);
   app.innerHTML=`<main class="page">
     <div class="mast"><div><h1>Faitout</h1><p class="sub">${ready?(recipes.length?plural(recipes.length,"recette")+" dans le carnet":"Un carnet encore vierge"):"Ouverture du carnet…"}</p></div>
-    <div class="mlinks">${canWrite?'<button class="lnk" id="add">Écrire une recette</button>':""}<button class="lnk" id="sh">Courses${shop.filter(x=>!x.done).length?" ("+shop.filter(x=>!x.done).length+")":""}</button></div></div>
+    <div class="mlinks">${canWrite?'<button class="lnk" id="add">Écrire une recette</button>':""}<button class="lnk" id="mealk">À table</button><button class="lnk" id="sh">Courses${shop.filter(x=>!x.done).length?" ("+shop.filter(x=>!x.done).length+")":""}</button></div></div>
     ${recipes.length||q?`<input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Chercher une recette ou un ingrédient" value="${esc(q)}" aria-label="Rechercher une recette ou un ingrédient">`:""}${q&&ready?`<p class="note qn">${list.length?plural(list.length,"recette")+" trouvée"+(list.length>1?"s":""):"Aucune recette trouvée"}<button class="lnk" id="qx">Effacer</button></p>`:""}
     ${loadNote?`<p class="note">${esc(loadNote)}</p>`:""}
     ${(()=>{const p=ready&&getProg();if(!p)return "";const r=byId(p.id);return `<div class="resume tone" style="--c:${COL[catKey(r.cat)]}"><p><span class="it quiet">En cours</span><br><b>${esc(r.title)}</b>, ${progLabel(p)}</p><div class="acts"><button class="solid" id="rsm">Reprendre</button><button class="lnk quiet" id="rsx">Oublier</button></div></div>`})()}
@@ -556,6 +723,7 @@ function renderList(){
   app.querySelectorAll(".entry").forEach(b=>b.onclick=()=>{const r=byId(b.dataset.id);serves=r.serves||4;go("recette",r.id)});
   const a=document.getElementById("add");if(a)a.onclick=()=>go("nouvelle");
   document.getElementById("sh").onclick=()=>go("courses");
+  document.getElementById("mealk").onclick=()=>go("atable");
   const rsm=document.getElementById("rsm");if(rsm)rsm.onclick=()=>{const p=getProg();if(p)go("cuisine",p.id)};
   const rsx=document.getElementById("rsx");if(rsx)rsx.onclick=()=>{setProg(null);renderList()};
   document.getElementById("bk").onclick=()=>go("sauvegarde");
@@ -634,7 +802,8 @@ function renderEdit(){
     const d=collect();if(!d.title){toast("Il manque un titre.");document.getElementById("ft").focus();return}
     const old=byId(cur);
     const id=old?old.id:(norm(d.title).replace(/[^a-z0-9]+/g,"-").slice(0,40).replace(/^-|-$/g,"")||"r")+"-"+Math.random().toString(36).slice(2,7);
-    const rec=Object.assign({},d,{id,created:old&&old.created||Date.now(),updated:Date.now()});
+    const st=old&&Array.isArray(old.stepTimes)?d.steps.map(t=>{const j=(old.steps||[]).indexOf(t);return j>=0&&old.stepTimes[j]?old.stepTimes[j]:null}):null;
+    const rec=Object.assign({},d,{id,created:old&&old.created||Date.now(),updated:Date.now()},st&&st.some(Boolean)?{stepTimes:st}:{});
     const btn=document.getElementById("sv");btn.disabled=true;btn.textContent="Enregistrement…";
     try{await save(rec);draft=null;serves=rec.serves;
       if(!FB) recipes=local.load();
