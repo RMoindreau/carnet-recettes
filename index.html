@@ -54,6 +54,11 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .entry .tm{color:var(--soft);white-space:nowrap;font-size:16px}
 .entry .l2{display:block;color:var(--soft);font-size:15px;font-style:italic;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .entry:hover .t{color:var(--cv)}
+.entry .l2 b{font-style:normal;font-weight:600;color:var(--ink)}
+.search::-webkit-search-cancel-button{-webkit-appearance:none}
+.qn{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 0}
+.qn .lnk{font-style:normal;color:var(--soft);min-height:36px}
+.search{position:sticky;top:0;z-index:3;background:var(--bg)}
 .empty{margin-top:56px;font-style:italic;color:var(--soft);font-size:19px}
 .foot{margin-top:56px;padding-top:14px;border-top:1px solid var(--rule);display:flex;gap:22px;flex-wrap:wrap;font-size:15px}
 .note{font-size:14px;color:var(--soft);font-style:italic}
@@ -355,30 +360,35 @@ function render(){
 }
 const plural=(n,w)=>n+" "+w+(n>1?"s":"");
 function renderList(){
-  const nq=norm(q);
-  const list=recipes.filter(r=>!nq||norm(r.title+" "+(r.ingredients||[]).map(i=>i.n||"").join(" ")).includes(nq))
+  const terms=qTerms();
+  const list=recipes.filter(r=>!terms.length||terms.every(t=>norm(r.title+" "+(r.ingredients||[]).map(i=>i.n||"").join(" ")).replace(/[’']/g," ").includes(t)))
     .sort((a,b)=>norm(a.title).localeCompare(norm(b.title)));
   const chapters=CATS.map(([k,l])=>[l,list.filter(r=>catKey(r.cat)===k)]).filter(c=>c[1].length);
   app.innerHTML=`<main class="page">
     <div class="mast"><div><h1>Recettes</h1><p class="sub">${ready?(recipes.length?plural(recipes.length,"recette")+" dans le carnet":"Un carnet encore vierge"):"Ouverture du carnet…"}</p></div>
     ${canWrite?'<button class="lnk" id="add">Écrire une recette</button>':""}</div>
-    ${recipes.length>4||q?`<input class="search" id="q" type="search" placeholder="Chercher un plat, un ingrédient…" value="${esc(q)}" aria-label="Rechercher">`:""}
+    ${recipes.length||q?`<input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Chercher une recette ou un ingrédient" value="${esc(q)}" aria-label="Rechercher une recette ou un ingrédient">`:""}${q&&ready?`<p class="note qn">${list.length?plural(list.length,"recette")+" trouvée"+(list.length>1?"s":""):"Aucune recette trouvée"}<button class="lnk" id="qx">Effacer</button></p>`:""}
     ${loadNote?`<p class="note">${esc(loadNote)}</p>`:""}
     ${!ready?"":chapters.length?chapters.map(([l,rs])=>`<section class="chap tone" style="--c:${COL[catKey(rs[0].cat)]}"><h2>${l}</h2>${rs.map(entry).join("")}</section>`).join(""):
       recipes.length?`<p class="empty">Rien qui ressemble à « ${esc(q)} ».</p>`:`<p class="empty">Commence par la recette que tu fais le plus souvent, celle que tu connais par cœur.</p>`}
     <div class="foot"><button class="lnk quiet" id="bk">Sauvegarder ou importer le carnet</button>${user?`<button class="lnk quiet" id="lo">Se déconnecter (${esc(user.email)})</button>`:""}</div>
   </main>`;
   const qi=document.getElementById("q");
+  const qx=document.getElementById("qx");if(qx)qx.onclick=()=>{q="";renderList();const n=document.getElementById("q");if(n)n.focus()};
   if(qi) qi.oninput=e=>{q=e.target.value;const p=qi.selectionStart;renderList();const n=document.getElementById("q");if(n){n.focus();n.setSelectionRange(p,p)}};
   app.querySelectorAll(".entry").forEach(b=>b.onclick=()=>{const r=byId(b.dataset.id);serves=r.serves||4;go("recette",r.id)});
   const a=document.getElementById("add");if(a)a.onclick=()=>go("nouvelle");
   document.getElementById("bk").onclick=()=>go("sauvegarde");
   const lo=document.getElementById("lo");if(lo)lo.onclick=logout;
 }
+function qTerms(){return norm(q).replace(/[’']/g," ").split(/\s+/).filter(t=>t.length>1&&!["de","du","des","la","le","les","et","au","aux","un","une"].includes(t)).map(t=>t.length>3?t.replace(/(s|x)$/,""):t)}
 function entry(r){
-  const ing=(r.ingredients||[]).filter(i=>!i.sec).map(i=>i.n).filter(Boolean);
+  let ing=(r.ingredients||[]).filter(i=>!i.sec).map(i=>i.n).filter(Boolean);
+  const terms=qTerms(),hit=n=>terms.some(t=>norm(n).replace(/[’']/g," ").includes(t));
+  if(terms.length){const h=ing.filter(hit);ing=h.concat(ing.filter(n=>!hit(n)))}
+  const l2=ing.slice(0,5).map(n=>terms.length&&hit(n)?`<b>${esc(n)}</b>`:esc(n)).join(", ");
   return `<button class="entry" data-id="${esc(r.id)}"><span class="l1"><span class="t">${esc(r.title||"Sans titre")}</span><span class="lead"></span><span class="tm">${esc(r.time||"")}</span></span>
-    <span class="l2">${esc(ing.slice(0,5).join(", "))}${r.example?" · exemple":""}</span></button>`;
+    <span class="l2">${l2}${r.example?" · exemple":""}</span></button>`;
 }
 function forCtl(cls){return `<div class="${cls}">pour <button data-s="-1" aria-label="Une personne de moins">−</button><b>${serves}</b><button data-s="1" aria-label="Une personne de plus">+</button> ${serves>1?"personnes":"personne"}</div>`}
 function ingList(r,k){return `<ul class="ing">${(r.ingredients||[]).map(it=>{const l=lineOf(it,k);return l.sec?`<li><span class="s">${esc(l.sec)}</span></li>`:`<li><span class="q">${esc(l.q)}</span><span class="n">${esc(l.n)}</span></li>`}).join("")}</ul>`}
