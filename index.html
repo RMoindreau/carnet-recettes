@@ -631,7 +631,7 @@ function renderMeal(){
       const r=byId(e.id),c=COL[catKey(r.cat)],k=`${e.id}|${e.i}`;
       if(e.pre)return `<li><span class="h">${hm(e.s)}</span><div><span class="who" style="color:${c}">${esc(r.title)}, étape ${e.i+1}</span><span class="tx">${esc(r.steps[e.i])}</span><span class="dur nb">environ 15 min avant d'enfourner</span></div></li>`;
       return `<li><span class="h">${hm(e.s)}</span><div><span class="who" style="color:${c}">${esc(r.title)}, étape ${e.i+1}</span><span class="tx">${esc(r.steps[e.i])}</span>
-      <button class="dur" data-k="${esc(k)}">${e.a?e.a+" min":""}${e.a&&e.w?" puis ":""}${e.w?`${e.w} min d'attente, jusqu'à ${hm(e.we)}`:""}${e.oven&&e.w?" · four":""}${e.meas?" · mesuré"+(e.meas>1?" ("+e.meas+" fois)":""):e.est?" · estimé":""}</button>
+      <button class="dur" data-k="${esc(k)}">${e.a?e.a+" min":""}${e.a&&e.w?" puis ":""}${e.w?`${e.w} min d'attente, jusqu'à ${hm(e.we)}`:""}</button>
       ${mealEdit===k?`<span class="ded"><label>Actif <input type="number" min="0" max="600" inputmode="numeric" id="ea" value="${e.a}"> min</label><label>Attente <input type="number" min="0" max="1440" inputmode="numeric" id="ew" value="${e.w}"> min</label><button class="lnk" id="eok">Enregistrer</button></span>`:""}</div></li>`}).join("")}
 </ol>
     <div class="foot"><button class="lnk" id="mshop">Ajouter tout le repas aux courses</button><button class="lnk del" id="mclr">Effacer le repas</button></div>`:""}
