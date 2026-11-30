@@ -70,12 +70,20 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .foot{margin-top:56px;padding-top:14px;border-top:1px solid var(--rule);display:flex;gap:22px;flex-wrap:wrap;font-size:15px}
 .note{font-size:14px;color:var(--soft);font-style:italic}
 .resume{margin-top:22px;padding:16px 18px;background:var(--wash)}.resume p{margin:0 0 4px}.resume .acts{margin-top:8px}
-.atable{font-size:clamp(36px,9vw,54px)}
+.tclock{display:flex;align-items:center;gap:18px;margin-top:10px}
+.tclock button{width:52px;height:52px;border-radius:50%;border:1px solid var(--rule);font-size:24px;line-height:1;flex:none}
+.tclock .tv{font-family:"Cormorant Garamond",Garamond,serif;font-style:italic;font-weight:500;font-size:clamp(52px,14vw,76px);line-height:1;color:var(--cv);min-width:3.6em;text-align:center;white-space:nowrap}
+.mitems .mat{flex:1 1 100%}.mitems .mat i{color:var(--soft);font-size:15px;margin:0 2px 0 4px;white-space:nowrap}.mitems .mat b{min-width:4.2em;white-space:nowrap}.mitems .mat::after{content:none}
+.pick{list-style:none;margin:4px 0 8px;padding:0}.pick button{font-family:"Cormorant Garamond",Garamond,serif;font-weight:600;font-size:22px;min-height:44px;text-align:left}
+.cdish{list-style:none;margin:clamp(16px,3vh,30px) 0 0;padding:0;font-family:"Cormorant Garamond",Garamond,serif;font-weight:600;font-size:clamp(24px,3.6vh,34px);line-height:1.25}
+.cdish span{display:block;font-family:Literata,Georgia,serif;font-weight:400;font-style:italic;color:var(--soft);font-size:clamp(15px,2.1vh,19px);margin-bottom:8px}
+.snum small{font-family:Literata,Georgia,serif;font-style:italic;font-weight:400;color:var(--cv);font-size:clamp(16px,2.4vh,22px);display:block;margin-top:4px}
+.kick b{color:var(--cv);font-weight:600}
 .atable input{font:inherit;color:var(--cv);background:transparent;border:0;border-bottom:1px solid var(--rule);width:auto;max-width:5.2em;padding:0}
 .atable input::-webkit-calendar-picker-indicator{display:none}
 .mitems{list-style:none;margin:22px 0 0;padding:0}
 .mitems li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 0;border-bottom:1px solid var(--rule)}
-.mitems .mt{flex:1 1 100%;font-family:"Cormorant Garamond",Garamond,serif;font-weight:600;font-size:24px;color:var(--cv)}
+.mitems .mt{flex:1 1 auto;font-family:"Cormorant Garamond",Garamond,serif;font-weight:600;font-size:24px;color:var(--cv)}
 .mp{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:lining-nums}
 .mp button{width:36px;height:36px;border-radius:50%;border:1px solid var(--rule);font-size:18px}
 .mp b{min-width:1.6em;text-align:center}.mp::after{content:"pers.";color:var(--soft);font-style:italic;font-size:15px}
@@ -334,7 +342,7 @@ async function removeR(id){
   if(FB){FB.deleteDoc(FB.doc(FB.db,"recipes",id)).catch(failWrite);recipes=recipes.filter(x=>x.id!==id)}
   else{const l=local.load().filter(x=>x.id!==id);local.put(l);recipes=l}
 }
-function onData(){ready=true;if(view==="list"||view==="detail"||view==="backup"||(view==="meal"&&!mealEdit)) render();if(pendingCook==="?"){const p=getProg();pendingCook=p?p.id:null}if(pendingCook&&byId(pendingCook)&&location.hash==="#cuisine"&&cookEl.hidden){cur=pendingCook;pendingCook=null;openCook(resumePos(cur))}}
+function onData(){ready=true;if(pendingMeal&&location.hash==="#service"&&cookEl.hidden&&meal.items.some(x=>byId(x.id))){pendingMeal=false;openMeal()}if(view==="list"||view==="detail"||view==="backup"||(view==="meal"&&!mealEdit)) render();if(pendingCook==="?"){const p=getProg();pendingCook=p?p.id:null}if(pendingCook&&byId(pendingCook)&&location.hash==="#cuisine"&&cookEl.hidden){cur=pendingCook;pendingCook=null;openCook(resumePos(cur))}}
 const V="13.4.0",G="https://www.gstatic.com/firebasejs/"+V+"/";
 async function boot(){
   const cfg=window.FIREBASE_CONFIG;
@@ -368,7 +376,7 @@ async function boot(){
       },err=>{shopOk=false;if(view==="shop")renderShop()});
       if(unsubAisle)unsubAisle();
       if(unsubMeal)unsubMeal();
-      unsubMeal=F.onSnapshot(F.doc(db,"repas","actuel"),d=>{if(d.exists()){const v=d.data();meal={at:v.at||"20:00",items:Array.isArray(v.items)?v.items:[]}}if(view==="meal"&&!mealEdit&&!(document.activeElement&&/^(mt|madd)$|data-mat/.test(document.activeElement.id)))renderMeal()},()=>{});
+      unsubMeal=F.onSnapshot(F.doc(db,"repas","actuel"),d=>{if(d.exists()){const v=d.data();meal={at:v.at||"20:00",items:Array.isArray(v.items)?v.items:[]}}if(view==="meal"&&!mealEdit&&cookEl.hidden)renderMeal()},()=>{});
       unsubAisle=F.onSnapshot(F.doc(db,"reglages","rayons"),d=>{aisleOver=(d.exists()&&d.data().map)||{};if(view==="shop")renderShop()},()=>{});
     });
   }catch(e){loadNote="Le carnet n'a pas pu démarrer. Vérifie ta connexion puis rouvre l'appli.";ready=true;render()}
@@ -539,7 +547,8 @@ function stepTimes(r,P){
     return x;
   });
 }
-const hm=m=>{m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
+const hm=m=>{m=((Math.round(m)%1440)+1440)%1440;return Math.floor(m/60)+"\u00a0h\u00a0"+String(m%60).padStart(2,"0")};
+const mHM=m=>{m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
 const toMin=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||"");return m?(+m[1])*60+(+m[2]):1200};
 function perms(a){if(a.length<=1)return [a];if(a.length>5)return [a];const out=[];a.forEach((x,i)=>perms(a.slice(0,i).concat(a.slice(i+1))).forEach(p=>out.push([x].concat(p))));return out}
 function schedule(items){
@@ -577,7 +586,10 @@ function schedule(items){
   }
   return best||{start:0,ev:[]};
 }
-let meal={at:"20:00",items:[]},mealEdit=null,unsubMeal=null;
+let meal={at:"20:00",items:[]},mealEdit=null,unsubMeal=null,mealPick=false;
+const LSMP="carnet-repas-avancement";
+function getMealProg(){try{const p=JSON.parse(localStorage.getItem(LSMP)||"null");return p&&Date.now()-p.at<12*3600000?p:null}catch(e){return null}}
+function setMealProg(p){try{p?localStorage.setItem(LSMP,JSON.stringify(p)):localStorage.removeItem(LSMP)}catch(e){}}
 const LSM="carnet-repas";
 if(!window.FIREBASE_CONFIG||!window.FIREBASE_CONFIG.apiKey){try{meal=JSON.parse(localStorage.getItem(LSM)||"null")||meal}catch(e){}}
 function saveMeal(){
@@ -594,7 +606,7 @@ function drawFrise(sch){
   fig.style.height=H+"px";
   const step=span>240?60:span>100?30:15;let g="";
   for(let m=Math.ceil(t0/step)*step;m<=t1;m+=step){const x=X(m);g+=`<line x1="${x}" x2="${x}" y1="0" y2="${H-22}" class="gl"/>`;
-    if(W>=420||m%(step*2)===0)g+=`<text x="${x}" y="${H-6}" text-anchor="middle" class="tk">${hm(m)}</text>`}
+    if(W>=420||m%(step*2)===0)g+=`<text x="${x}" y="${H-6}" text-anchor="middle" class="tk">${Math.floor(((m%1440)+1440)%1440/60)} h${m%60?" "+String(m%60).padStart(2,"0"):""}</text>`}
   ids.forEach((id,k)=>{const r=byId(id),c=COL[catKey(r.cat)],y=k*ROW;
     g+=`<text x="2" y="${y+16}" class="rl" style="fill:${c}">${esc(r.title)}</text>`;
     for(const e of sch.ev.filter(e=>e.id===id&&!e.pre&&!e.serve)){
@@ -611,18 +623,20 @@ function drawFrise(sch){
 let friseRO=null;
 function renderMeal(){
   const avail=recipes.filter(r=>!meal.items.some(x=>x.id===r.id)&&(r.steps||[]).length).sort((a,b)=>norm(a.title).localeCompare(norm(b.title)));
-  meal.items=meal.items.filter(x=>byId(x.id));
-  const sch=meal.items.length?schedule(meal.items):null;
+  const mItems=meal.items.filter(x=>byId(x.id));
+  const sch=mItems.length?schedule(mItems):null;
   const first=sch&&sch.ev.length?sch.ev[0].s:null;
   app.innerHTML=`<main class="page">
     <button class="lnk crumb" id="back">‹ Recettes</button>
-    <header class="rhead"><h1 class="atable">À table à <input type="time" id="mt" value="${esc(meal.at)}" aria-label="Heure du repas"></h1>
-    <p class="sub">${first!=null?`Commence à <b>${hm(first)}</b>.`:"Choisis les plats du repas : l'appli calcule quand commencer chaque étape."}</p></header>
-    <ul class="mitems">${meal.items.map(x=>{const r=byId(x.id);return `<li class="tone" style="--c:${COL[catKey(r.cat)]}"><span class="mt">${esc(r.title)}</span>
+    <header class="rhead"><h1>À table</h1>
+      <div class="tclock"><button data-t="-15" aria-label="Quinze minutes plus tôt">−</button><span class="tv">${hm(toMin(meal.at))}</span><button data-t="15" aria-label="Quinze minutes plus tard">+</button></div>
+      <p class="sub">${first!=null?`Commencer à ${hm(first)}`:"Choisis les plats : l'appli calcule quand commencer chaque étape."}</p>
+      ${first!=null?`<div class="acts"><button class="solid" id="launch">${getMealProg()?"Reprendre le repas":"Lancer le repas"}</button>${getMealProg()?'<button class="lnk" id="relaunch">Recommencer</button>':""}</div>`:""}
+    </header>
+    <ul class="mitems">${mItems.map(x=>{const r=byId(x.id),at=toMin(x.at||meal.at);return `<li class="tone" style="--c:${COL[catKey(r.cat)]}"><span class="mt">${esc(r.title)}</span><button class="sx" data-mx="${esc(x.id)}" aria-label="Retirer ${esc(r.title)} du repas">×</button>
       <span class="mp"><button data-ms="${esc(x.id)}" data-d="-1" aria-label="Une personne de moins">−</button><b>${x.serves||r.serves||4}</b><button data-ms="${esc(x.id)}" data-d="1" aria-label="Une personne de plus">+</button></span>
-      <label class="mat">servi à <input type="time" data-mat="${esc(x.id)}" value="${esc(x.at||meal.at)}"></label>
-      <button class="sx" data-mx="${esc(x.id)}" aria-label="Retirer ${esc(r.title)} du repas">×</button></li>`}).join("")}</ul>
-    ${avail.length?`<label class="fld madd"><span>Ajouter un plat</span><select class="in" id="madd"><option value="">Choisir une recette…</option>${avail.map(r=>`<option value="${esc(r.id)}">${esc(r.title)}</option>`).join("")}</select></label>`:""}
+      <span class="mp mat"><button data-mt="${esc(x.id)}" data-d="-15" aria-label="Servir quinze minutes plus tôt">−</button><i>servi à</i><b>${hm(at)}</b><button data-mt="${esc(x.id)}" data-d="15" aria-label="Servir quinze minutes plus tard">+</button></span></li>`}).join("")}</ul>
+    ${avail.length?`<div class="madd">${mealPick?`<p class="note">Choisis un plat</p><ul class="pick">${avail.map(r=>`<li><button data-pick="${esc(r.id)}" style="color:${COL[catKey(r.cat)]}">${esc(r.title)}</button></li>`).join("")}</ul><button class="lnk quiet" id="pickx">Fermer</button>`:`<button class="lnk" id="pick">Ajouter un plat</button>`}</div>`:""}
     ${sch&&sch.ev.length?`<div class="fig" id="frise"><svg aria-label="Frise du repas"></svg></div>
     <p class="note">Barre pleine : tu es occupé. Barre claire : ça cuit ou ça repose, tu as les mains libres.</p>
     <h2 class="sec-t" style="margin-top:28px">Déroulé</h2>
@@ -637,10 +651,14 @@ function renderMeal(){
     <div class="foot"><button class="lnk" id="mshop">Ajouter tout le repas aux courses</button><button class="lnk del" id="mclr">Effacer le repas</button></div>`:""}
   </main>`;
   document.getElementById("back").onclick=()=>go("list");
-  document.getElementById("mt").onchange=e=>{const old=meal.at;meal.at=e.target.value||"20:00";meal.items.forEach(x=>{if(!x.at||x.at===old)x.at=meal.at});saveMeal();renderMeal()};
-  const ma=document.getElementById("madd");if(ma)ma.onchange=()=>{const r=byId(ma.value);if(!r)return;meal.items.push({id:r.id,serves:r.serves||4,at:meal.at});saveMeal();renderMeal()};
+  app.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{const old=meal.at;meal.at=mHM(toMin(meal.at)+ +b.dataset.t);meal.items.forEach(x=>{x.at=(!x.at||x.at===old)?meal.at:mHM(toMin(x.at)+ +b.dataset.t)});setMealProg(null);saveMeal();renderMeal()});
+  app.querySelectorAll("[data-mt]").forEach(b=>b.onclick=()=>{const x=meal.items.find(y=>y.id===b.dataset.mt);x.at=mHM(toMin(x.at||meal.at)+ +b.dataset.d);setMealProg(null);saveMeal();renderMeal()});
+  const pk=document.getElementById("pick");if(pk)pk.onclick=()=>{mealPick=true;renderMeal()};
+  const pkx=document.getElementById("pickx");if(pkx)pkx.onclick=()=>{mealPick=false;renderMeal()};
+  app.querySelectorAll("[data-pick]").forEach(b=>b.onclick=()=>{const r=byId(b.dataset.pick);if(!r)return;meal.items.push({id:r.id,serves:r.serves||4,at:meal.at});mealPick=false;setMealProg(null);saveMeal();renderMeal()});
+  const la=document.getElementById("launch");if(la)la.onclick=()=>go("service");
+  const rl=document.getElementById("relaunch");if(rl)rl.onclick=()=>{setMealProg(null);go("service")};
   app.querySelectorAll("[data-ms]").forEach(b=>b.onclick=()=>{const x=meal.items.find(y=>y.id===b.dataset.ms);x.serves=Math.max(1,Math.min(40,(x.serves||4)+ +b.dataset.d));saveMeal();renderMeal()});
-  app.querySelectorAll("[data-mat]").forEach(i=>i.onchange=()=>{const x=meal.items.find(y=>y.id===i.dataset.mat);x.at=i.value||meal.at;saveMeal();renderMeal()});
   app.querySelectorAll("[data-mx]").forEach(b=>b.onclick=()=>{meal.items=meal.items.filter(y=>y.id!==b.dataset.mx);saveMeal();renderMeal()});
   app.querySelectorAll(".dur").forEach(b=>b.onclick=()=>{mealEdit=mealEdit===b.dataset.k?null:b.dataset.k;renderMeal()});
   const ok=document.getElementById("eok");if(ok)ok.onclick=()=>{const [id,i]=mealEdit.split("|"),r=byId(id);if(!r)return;
@@ -659,7 +677,7 @@ const LSC="carnet-cuisine";
 function getProg(){try{const p=JSON.parse(localStorage.getItem(LSC)||"null");if(!p||Date.now()-p.at>36*3600000||!byId(p.id))return null;return p}catch(e){return null}}
 function setProg(p){try{p?localStorage.setItem(LSC,JSON.stringify(p)):localStorage.removeItem(LSC)}catch(e){}}
 function progLabel(p){const r=byId(p.id),ns=(r.steps||[]).length;return p.pos.k==="s"?"étape "+p.pos.n+" sur "+ns:p.pos.k==="i"?"aux ingrédients":"au début"}
-let pendingCook=null;
+let pendingCook=null,pendingMeal=false;
 
 /* ---------- theme ---------- */
 const isDark=()=>document.documentElement.dataset.theme==="dark";
@@ -686,7 +704,7 @@ function go(v,id){
 function route(){
   const h=location.hash.slice(1);
   if(!cur){try{cur=sessionStorage.getItem("cur")||null}catch(e){}}
-  const v=["recette","cuisine","edition","nouvelle","sauvegarde","courses","atable"].includes(h)?h:"list";
+  const v=["recette","cuisine","edition","nouvelle","sauvegarde","courses","atable","service"].includes(h)?h:"list";
   if(v!=="cuisine"&&!cookEl.hidden) closeCook(true);
   if(v==="recette"){if(!byId(cur)&&ready) return go("list");view="detail"}
   else if(v==="cuisine"){view="detail";if(byId(cur)){render();openCook(resumePos(cur));return}pendingCook=cur||"?"}
@@ -695,6 +713,7 @@ function route(){
   else if(v==="sauvegarde") view="backup";
   else if(v==="courses") view="shop";
   else if(v==="atable") view="meal";
+  else if(v==="service"){view="meal";render();if(ready&&meal.items.some(x=>byId(x.id))){openMeal()}else pendingMeal=true;return}
   else view="list";
   render();window.scrollTo(0,0);
 }
@@ -858,14 +877,14 @@ function toast(msg,undo,label){
 
 /* ---------- cooking mode ---------- */
 const cookEl=document.getElementById("cook"),deck=document.getElementById("deck");
-let slides=0,wake=null,ac=null,tick=null,keep=null;
+let cookMode="recipe",mealSlides=[],slides=0,wake=null,ac=null,tick=null,keep=null;
 const LST="carnet-minuteurs";
 let timers=(()=>{try{return JSON.parse(localStorage.getItem(LST)||"[]").filter(t=>!t.done||Date.now()-t.end<3600000)}catch(e){return []}})();
-const saveTimers=()=>{try{localStorage.setItem(LST,JSON.stringify(timers.map(t=>({id:t.id,label:t.label,recipe:t.recipe,rid:t.rid,serves:t.serves,end:t.end,done:t.done,seen:t.seen}))))}catch(e){}};
+const saveTimers=()=>{try{localStorage.setItem(LST,JSON.stringify(timers.map(t=>({id:t.id,label:t.label,recipe:t.recipe,rid:t.rid,serves:t.serves,meal:t.meal,end:t.end,done:t.done,seen:t.seen}))))}catch(e){}};
 const activeTimers=()=>timers.some(t=>!t.done);
 function resumePos(id){const p=getProg();if(p&&p.id===id){serves=p.serves||(byId(id)&&byId(id).serves)||4;return p.pos}return null}
 function openCook(pos){
-  const r=byId(cur);if(!r)return;
+  const r=byId(cur);if(!r)return;cookMode="recipe";
   document.getElementById("ctitle").textContent=r.title;
   cookEl.className="tone";cookEl.style.setProperty("--c",COL[catKey(r.cat)]);cookEl.hidden=false;document.body.style.overflow="hidden";
   try{const de=document.documentElement;if(de.requestFullscreen&&!document.fullscreenElement)de.requestFullscreen().catch(()=>{})}catch(e){}
@@ -876,10 +895,11 @@ async function askWake(){try{if("wakeLock" in navigator){wake=await navigator.wa
 function closeCook(fromRoute){
   cookEl.hidden=true;document.body.style.overflow="";
   try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}
+  if(cookMode==="meal"){closeMealDwell();mdw.slide=null}
   closeDwell();if(dwell){dwell.slide=null;const p=getProg();if(p&&p.id===dwell.id){p.dw=dwell.dw;p.bad=dwell.bad;setProg(p)}}
   if(!activeTimers()){try{wake&&wake.release()}catch(e){}wake=null}
   drawTimers();
-  if(!fromRoute) go("recette");
+  if(!fromRoute) go(cookMode==="meal"?"atable":"recette");
 }
 const liOf=l=>l.sec?`<li><span class="s">${esc(l.sec)}</span></li>`:`<li><span class="q">${esc(l.q)}</span><span class="n">${esc(l.n)}</span></li>`;
 function paginate(r,k){
@@ -942,6 +962,7 @@ function fitAll(){
 const idx=()=>Math.round(deck.scrollLeft/Math.max(1,deck.clientWidth));
 function step(d){const i=Math.max(0,Math.min(slides-1,idx()+d));deck.scrollTo({left:i*deck.clientWidth,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"})}
 function upd(){
+  if(cookMode==="meal")return updMeal();
   const i=idx(),r=byId(cur);if(!r)return;
   const nIng=deck.querySelectorAll(".cing").length,ns=(r.steps||[]).length;
   document.getElementById("cpl").textContent=i===0?"":i<=nIng?"Ingrédients":i<=nIng+ns?"Étape "+(i-nIng)+" sur "+ns:"Fin";
@@ -964,15 +985,20 @@ function closeDwell(){
   dwell.t=0;
 }
 function commitDwell(r){
-  if(!dwell||dwell.id!==r.id||!canWrite)return;
+  if(!dwell||dwell.id!==r.id)return;
+  const n=learn(r,dwell.dw,dwell.bad,serves||r.serves||4);dwell=null;
+  if(n)toast("Durées de préparation mises à jour.");
+}
+function learn(r,dw,bad,P){
+  if(!canWrite)return 0;
   const T=stepTimes(r),ms=(Array.isArray(r.mesures)?r.mesures.slice():[]);while(ms.length<T.length)ms.push(null);
   let n=0;
-  T.forEach((t,i)=>{const sec=dwell.dw[i+1];
-    if(t.pre||t.user||(t.known&&!t.meas)||!sec||sec<15||dwell.bad.includes(i+1))return;
-    const v=(ms[i]&&Array.isArray(ms[i].v)?ms[i].v:[]).concat([{m:Math.round(sec/6)/10,p:serves||r.serves||4}]).slice(-5);
+  T.forEach((t,i)=>{const sec=dw[i+1];
+    if(t.pre||t.user||(t.known&&!t.meas)||!sec||sec<15||bad.includes(i+1))return;
+    const v=(ms[i]&&Array.isArray(ms[i].v)?ms[i].v:[]).concat([{m:Math.round(sec/6)/10,p:P}]).slice(-5);
     ms[i]={v};n++});
-  dwell=null;
-  if(n){save(Object.assign({},r,{mesures:ms.map(x=>x||null)}));toast("Durées de préparation mises à jour.")}
+  if(n)save(Object.assign({},r,{mesures:ms.map(x=>x||null)}));
+  return n;
 }
 deck.addEventListener("scroll",()=>requestAnimationFrame(upd),{passive:true});
 deck.addEventListener("click",e=>{
@@ -984,15 +1010,15 @@ document.getElementById("cnext").onclick=()=>step(1);
 document.getElementById("cclose").onclick=()=>closeCook();
 document.addEventListener("keydown",e=>{if(cookEl.hidden)return;
   if(e.key==="ArrowRight"||e.key===" "){e.preventDefault();step(1)}else if(e.key==="ArrowLeft"){e.preventDefault();step(-1)}else if(e.key==="Escape")closeCook()});
-let rz=null;const ro=new ResizeObserver(()=>{if(cookEl.hidden)return;clearTimeout(rz);const i=idx();rz=setTimeout(()=>buildDeck(Math.min(i,slides-1)),150)});ro.observe(deck);
+let rz=null;const ro=new ResizeObserver(()=>{if(cookEl.hidden)return;clearTimeout(rz);const i=idx();rz=setTimeout(()=>cookMode==="meal"?buildMealDeck(Math.min(i,slides-1)):buildDeck(Math.min(i,slides-1)),150)});ro.observe(deck);
 document.addEventListener("visibilitychange",()=>{
   if(document.visibilityState==="visible"){if((!cookEl.hidden||activeTimers())&&!wake)askWake();stopKeep();drawTimers()}
   else if(activeTimers())startKeep();
 });
-function startTimer(min,label,recipe,rid_){
+function startTimer(min,label,recipe,rid_,inMeal){
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}
   try{if("Notification" in window&&Notification.permission==="default")Notification.requestPermission().then(()=>drawTimers())}catch(e){}
-  timers.push({id:rid(),label,recipe:recipe||"",rid:rid_||"",serves,end:Date.now()+min*60000,done:false});saveTimers();
+  timers.push({id:rid(),label,recipe:recipe||"",rid:rid_||"",serves,meal:!!inMeal,end:Date.now()+min*60000,done:false});saveTimers();
   if(!wake)askWake();
   drawTimers();toast("Minuteur de "+durTxt(min)+" lancé.");
 }
@@ -1005,7 +1031,7 @@ async function notify(t){
   try{
     if(!("Notification" in window)||Notification.permission!=="granted"||!navigator.serviceWorker)return;
     const reg=await navigator.serviceWorker.ready;
-    await reg.showNotification("C'est prêt",{body:(t.recipe?t.recipe+" · ":"")+"étape "+t.label,tag:"minuteur-"+t.id,renotify:true,requireInteraction:true,vibrate:[400,150,400,150,400],icon:"icons/icon-192.png",badge:"icons/icon-192.png",silent:false,data:{url:location.href.split(/[?#]/)[0]+"?minuteur="+encodeURIComponent(t.id)+"#cuisine",timer:t.id}});
+    await reg.showNotification("C'est prêt",{body:(t.recipe?t.recipe+" · ":"")+"étape "+t.label,tag:"minuteur-"+t.id,renotify:true,requireInteraction:true,vibrate:[400,150,400,150,400],icon:"icons/icon-192.png",badge:"icons/icon-192.png",silent:false,data:{url:location.href.split(/[?#]/)[0]+"?minuteur="+encodeURIComponent(t.id)+(t.meal?"#service":"#cuisine"),timer:t.id}});
   }catch(e){}
 }
 async function unnotify(t){try{const reg=await navigator.serviceWorker.ready;(await reg.getNotifications({tag:"minuteur-"+t.id})).forEach(n=>n.close())}catch(e){}}
@@ -1026,10 +1052,81 @@ function drawTimers(){
 }
 drawTimers();
 
+
+/* ---------- meal service mode : the whole meal, one big page per step ---------- */
+let mdw={dw:{},bad:[],slide:null,key:null,t:0};
+function openMeal(){
+  const items=meal.items.filter(x=>byId(x.id));if(!items.length)return;
+  cookMode="meal";
+  document.getElementById("ctitle").textContent="À table à "+hm(toMin(meal.at));
+  cookEl.className="";cookEl.style.removeProperty("--c");cookEl.hidden=false;document.body.style.overflow="hidden";
+  try{const de=document.documentElement;if(de.requestFullscreen&&!document.fullscreenElement)de.requestFullscreen().catch(()=>{})}catch(e){}
+  askWake();
+  const p=getMealProg();mdw=p&&p.dw?{dw:p.dw,bad:p.bad||[],slide:null,key:null,t:0}:{dw:{},bad:[],slide:null,key:null,t:0};
+  buildMealDeck(p&&p.key?{key:p.key}:0);
+}
+function buildMealDeck(at){
+  const items=meal.items.filter(x=>byId(x.id));
+  const sch=schedule(items);
+  deck.innerHTML="";mealSlides=[];
+  const first=sch.ev.length?sch.ev[0].s:toMin(meal.at);
+  let h=`<section class="slide cover"><div class="k">Le repas</div><h2>À table à ${hm(toMin(meal.at))}</h2>
+    <div class="m">Commencer à ${hm(first)}</div>
+    <ul class="cdish">${items.map(x=>{const r=byId(x.id);return `<li style="color:${COL[catKey(r.cat)]}">${esc(r.title)}<span>${x.serves||r.serves||4} pers.${(x.at||meal.at)!==meal.at?" · servi à "+hm(toMin(x.at)):""}</span></li>`}).join("")}</ul>
+    <p class="hint">Une page par étape, dans l'ordre où les faire. Tourne les pages en glissant, ou en touchant le bord droit de l'écran.<br><span id="wk">${wake?"L'écran restera allumé.":""}</span></p></section>`;
+  mealSlides.push({t:"c"});
+  for(const x of items){const r=byId(x.id),k=(x.serves||r.serves||4)/(r.serves||4),c=COL[catKey(r.cat)];
+    const pages=paginate(r,k);
+    pages.forEach((pg,i)=>{h+=`<section class="slide tone" style="--c:${c}"><div class="kick"><b>${esc(r.title)}</b> · ingrédients${pages.length>1?`, ${i+1} sur ${pages.length}`:""}</div><ul class="cing">${pg.map(liOf).join("")}</ul></section>`;mealSlides.push({t:"i"})});
+  }
+  const total=sch.ev.filter(e=>!e.serve).length;let n=0;
+  for(const e of sch.ev){
+    if(e.serve){const ts=e.ids.map(id=>byId(id)).filter(Boolean);
+      h+=`<section class="slide end"><div class="snum">${hm(e.s)}</div><h2>À table</h2><p class="notes">${esc(ts.map(r=>r.title).join(", "))}</p></section>`;mealSlides.push({t:"v",key:"v"+e.s});continue}
+    n++;const r=byId(e.id),x=items.find(y=>y.id===e.id),k=(x.serves||r.serves||4)/(r.serves||4),c=COL[catKey(r.cat)],txt=r.steps[e.i];
+    const ns=norm(txt),used=(r.ingredients||[]).filter(i=>!i.sec&&keyOf(i.n)).map(i=>({key:keyOf(i.n),l:lineOf(i,k)})).filter(o=>ns.includes(o.key)).slice(0,4);
+    const min=e.pre?0:(e.w||findTime(txt));
+    h+=`<section class="slide tone" style="--c:${c}"><div class="snum">${hm(e.s)}<small>${esc(r.title)}, étape ${e.i+1}</small></div><div class="stext">${esc(txt)}</div>
+      ${used.length||min?`<div class="sfoot">${used.map(o=>`<span class="u"><b>${esc(o.l.q)}</b> ${esc(o.l.n)}</span>`).join("")}${min?`<button class="lnk go" data-t="${min}" data-l="${e.i+1}" data-r="${esc(r.id)}">Minuteur ${durTxt(min)}</button>`:""}</div>`:""}</section>`;
+    mealSlides.push({t:"s",key:e.id+"|"+e.i,n,total});
+  }
+  h+=`<section class="slide end"><h2>Bon appétit.</h2><button class="solid" id="mdone">Terminer le repas</button></section>`;mealSlides.push({t:"e"});
+  deck.innerHTML=h;slides=deck.children.length;
+  deck.querySelectorAll("[data-t]").forEach(b=>b.onclick=e=>{e.stopPropagation();const r=byId(b.dataset.r);startTimer(+b.dataset.t,b.dataset.l,r?r.title:"",r?r.id:"",true)});
+  document.getElementById("mdone").onclick=e=>{e.stopPropagation();finishMeal();closeCook()};
+  let target=typeof at==="number"?at:0;
+  if(at&&typeof at==="object"&&at.key){const j=mealSlides.findIndex(m=>m.key===at.key);if(j>=0)target=j}
+  mdw.slide=null;
+  requestAnimationFrame(()=>{fitAll();deck.scrollTo({left:target*deck.clientWidth,behavior:"instant"});updMeal()});
+}
+function closeMealDwell(){
+  if(!mdw.key||!mdw.t)return;const dt=(Date.now()-mdw.t)/1000;
+  if(dt>3600){if(!mdw.bad.includes(mdw.key))mdw.bad.push(mdw.key)}else if(dt>=8)mdw.dw[mdw.key]=(mdw.dw[mdw.key]||0)+dt;
+  mdw.t=0;
+}
+function updMeal(){
+  const i=idx(),m=mealSlides[i]||{};
+  document.getElementById("cpl").textContent=m.t==="s"?"Étape "+m.n+" sur "+m.total:m.t==="i"?"Ingrédients":m.t==="e"?"Fin":"";
+  document.getElementById("cbar").style.width=(slides>1?i/(slides-1)*100:0)+"%";
+  if(cookEl.hidden||mdw.slide===i)return;
+  closeMealDwell();mdw.slide=i;mdw.key=m.t==="s"?m.key:null;mdw.t=Date.now();
+  if(m.t==="e"){finishMeal();return}
+  if(m.t!=="c"||getMealProg())setMealProg({key:m.key||null,at:Date.now(),dw:mdw.dw,bad:mdw.bad});
+}
+function finishMeal(){
+  closeMealDwell();let n=0;
+  for(const x of meal.items){const r=byId(x.id);if(!r)continue;const dw={},bad=[];
+    for(const [k,v] of Object.entries(mdw.dw)){const [id,i]=k.split("|");if(id===r.id)dw[+i+1]=v}
+    for(const k of mdw.bad){const [id,i]=k.split("|");if(id===r.id)bad.push(+i+1)}
+    n+=learn(r,dw,bad,x.serves||r.serves||4)}
+  mdw={dw:{},bad:[],slide:null,key:null,t:0};setMealProg(null);
+  if(n)toast("Durées de préparation mises à jour.");
+}
 /* ---------- open from a timer notification ---------- */
 function openFromTimer(id){
   const t=timers.find(x=>x.id===id);if(!t||!t.rid)return false;
   t.seen=true;saveTimers();
+  if(t.meal){if(cookEl.hidden||cookMode!=="meal"){if(!cookEl.hidden)closeCook(true);location.hash==="#service"?route():go("service")}return true}
   const p=getProg();
   if(!p||p.id!==t.rid)setProg({id:t.rid,serves:t.serves||null,pos:{k:"s",n:+t.label||1},at:Date.now()});
   cur=t.rid;try{sessionStorage.setItem("cur",cur)}catch(e){}
@@ -1037,7 +1134,7 @@ function openFromTimer(id){
   return true;
 }
 if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{if(e.data&&e.data.timer)openFromTimer(e.data.timer)});
-{const m=new URLSearchParams(location.search).get("minuteur");if(m){history.replaceState(null,"",location.pathname+location.hash);const t=timers.find(x=>x.id===m);if(t&&t.rid){t.seen=true;saveTimers();const p=getProg();if(!p||p.id!==t.rid)try{localStorage.setItem(LSC,JSON.stringify({id:t.rid,serves:t.serves||null,pos:{k:"s",n:+t.label||1},at:Date.now()}))}catch(e){}cur=t.rid;try{sessionStorage.setItem("cur",cur)}catch(e){}}}}
+{const m=new URLSearchParams(location.search).get("minuteur");if(m){history.replaceState(null,"",location.pathname+location.hash);const t=timers.find(x=>x.id===m);if(t&&t.meal){t.seen=true;saveTimers()}else if(t&&t.rid){t.seen=true;saveTimers();const p=getProg();if(!p||p.id!==t.rid)try{localStorage.setItem(LSC,JSON.stringify({id:t.rid,serves:t.serves||null,pos:{k:"s",n:+t.label||1},at:Date.now()}))}catch(e){}cur=t.rid;try{sessionStorage.setItem("cur",cur)}catch(e){}}}}
 
 window.addEventListener("hashchange",route);
 if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(()=>{})}
