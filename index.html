@@ -69,6 +69,20 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .empty{margin-top:56px;font-style:italic;color:var(--soft);font-size:19px}
 .foot{margin-top:56px;padding-top:14px;border-top:1px solid var(--rule);display:flex;gap:22px;flex-wrap:wrap;font-size:15px}
 .note{font-size:14px;color:var(--soft);font-style:italic}
+.mlinks{display:flex;flex-direction:column;align-items:flex-end}
+.sadd{display:flex;gap:14px;align-items:flex-end;margin-top:22px}.sadd .in{flex:1}
+.shop{list-style:none;margin:10px 0 0;padding:0}
+.shop li{display:flex;align-items:center;border-bottom:1px solid var(--rule)}
+.si{flex:1;display:grid;grid-template-columns:22px max-content minmax(0,1fr);column-gap:12px;align-items:baseline;text-align:left;padding:12px 0;min-height:54px}
+.box{width:20px;height:20px;border:1.5px solid var(--soft);border-radius:50%;align-self:center;position:relative}
+.done .box{background:var(--cv);border-color:var(--cv)}
+.done .box::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid var(--bg);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.sq{font-weight:600;white-space:nowrap;font-variant-numeric:lining-nums;min-width:4.4em;text-align:right}
+.sn small{display:block;font-style:italic;color:var(--soft);font-size:14px;line-height:1.35}
+.done .sq,.done .sn{color:var(--soft)}.done .sn{text-decoration:line-through;text-decoration-color:var(--rule)}
+.sx{width:44px;height:44px;color:var(--soft);font-size:22px;flex:none}
+.pan{margin-top:30px}
+.foot .del{color:var(--cv)}
 .login{min-height:100%;display:flex;flex-direction:column;justify-content:center}
 .login h1{font-size:clamp(56px,14vw,88px);font-style:italic;font-weight:500}
 .warn{color:var(--cv);font-style:italic}
@@ -113,9 +127,9 @@ textarea.in:focus{border-color:var(--ink)}
 .bar>div{max-width:680px;margin:0 auto;display:flex;gap:20px;align-items:center;justify-content:flex-end}
 .bar .del{color:var(--cv);margin-right:auto}
 /* toast */
-#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:40;background:var(--ink);color:var(--bg);padding:10px 16px;display:none;align-items:center;gap:16px;max-width:calc(100% - 40px);font-size:15px}
+#toast{position:fixed;left:20px;right:20px;margin:0 auto;width:fit-content;bottom:84px;z-index:40;background:var(--ink);color:var(--bg);padding:10px 16px;display:none;align-items:center;gap:16px;max-width:calc(100% - 40px);font-size:15px}
 #toast.on{display:flex}
-#toast button{color:var(--bg);text-decoration:underline;text-underline-offset:4px;min-height:36px}
+#toast button{white-space:nowrap;color:var(--bg);text-decoration:underline;text-underline-offset:4px;min-height:36px}
 /* cooking mode */
 #cook{position:fixed;inset:0;z-index:30;background:var(--cbg);display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 #cook[hidden]{display:none}
@@ -236,9 +250,9 @@ function frac(v,min){
   return (W?String(W):"")+(W&&f?" ":"")+f;
 }
 const dec=v=>(Math.round(v*100)/100).toString().replace(".",",");
-function fmtQ(q,u,k){
+function fmtQ(q,u,k,force){
   if(q===null||q===undefined) return u||"";
-  let v=q*k,unit=u;const scaled=Math.abs(k-1)>1e-9;
+  let v=q*k,unit=u;const scaled=force||Math.abs(k-1)>1e-9;
   if(unit==="g"&&v>=1000){v/=1000;unit="kg"}
   if(unit==="kg"&&v<1){v*=1000;unit="g"}
   if(unit==="ml"&&v>=1000){v/=1000;unit="l"}
@@ -300,7 +314,7 @@ async function boot(){
     FB={app,auth,db,U,F,doc:F.doc,setDoc:F.setDoc,deleteDoc:F.deleteDoc};
     try{await U.getRedirectResult(auth)}catch(e){}
     U.onAuthStateChanged(auth,u=>{
-      user=u;if(unsub){unsub();unsub=null}
+      user=u;if(unsub){unsub();unsub=null}if(unsubShop){unsubShop();unsubShop=null}
       if(!u){needLogin=true;ready=true;recipes=[];render();return}
       needLogin=false;denied=false;ready=false;render();
       const timer=setTimeout(()=>{if(!ready){loadNote="Le carnet ne répond pas. Vérifie ta connexion.";ready=true;render()}},10000);
@@ -313,6 +327,10 @@ async function boot(){
         if(err.code==="permission-denied"){denied=true;canWrite=false}
         else loadNote="Impossible de lire le carnet ("+err.code+").";
         render()});
+      unsubShop=F.onSnapshot(F.collection(db,"courses"),snap=>{
+        shop=snap.docs.map(d=>Object.assign({},d.data(),{id:d.id}));shopOk=true;
+        if(view==="shop")renderShop();else if(view==="list"&&!needLogin&&!denied)renderList();
+      },err=>{shopOk=false;if(view==="shop")renderShop()});
     });
   }catch(e){loadNote="Le carnet n'a pas pu démarrer. Vérifie ta connexion puis rouvre l'appli.";ready=true;render()}
 }
@@ -335,6 +353,73 @@ function renderLogin(){
     ${loadNote?`<p class="note">${esc(loadNote)}</p>`:""}
   </main>`;
   document.getElementById("li").onclick=async()=>{if(denied){await FB.U.signOut(FB.auth)}login()};
+}
+
+/* ---------- shopping list ---------- */
+let shop=[],shopOk=true,unsubShop=null,shopDraft="",clrArm=0;
+const LSS="carnet-courses-v1";
+if(!window.FIREBASE_CONFIG||!window.FIREBASE_CONFIG.apiKey){try{shop=JSON.parse(localStorage.getItem(LSS)||"[]")}catch(e){shop=[]}}
+const BASE={g:["g",1],kg:["g",1000],mg:["g",.001],ml:["ml",1],cl:["ml",10],dl:["ml",100],l:["ml",1000]};
+const shopKey=(n,u)=>norm(n).replace(/[’']/g," ").split(/\s+/).filter(Boolean).map(w=>w.length>3?w.replace(/(s|x)$/,""):w).join(" ")+"|"+(BASE[u]?BASE[u][0]:(u||""));
+function shopWrite(ops){
+  for(const o of ops){shop=shop.filter(x=>x.id!==o.id);if(o.data)shop.push(Object.assign({},o.data,{id:o.id}))}
+  if(FB){const b=FB.F.writeBatch(FB.db);for(const o of ops){const ref=FB.F.doc(FB.db,"courses",o.id);if(o.data)b.set(ref,o.data);else b.delete(ref)}b.commit().catch(failWrite)}
+  else{try{localStorage.setItem(LSS,JSON.stringify(shop))}catch(e){}}
+}
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+function mergeIntoShop(items,title){
+  const pend=new Map(shop.map(x=>[x.key,Object.assign({},x,{src:(x.src||[]).slice()})])),touched=new Set();
+  for(const it of items){
+    if(it.sec||!it.n)continue;
+    const b=BASE[it.u],key=shopKey(it.n,it.u),qty=it.q==null?null:it.q*(it.k||1)*(b?b[1]:1);
+    let ex=pend.get(key);
+    if(ex){if(qty!=null)ex.q=(ex.q||0)+qty;ex.done=false;if(it.n.length>ex.n.length)ex.n=it.n}
+    else{ex={id:rid(),key,n:it.n,q:qty,u:b?b[0]:(it.u||""),src:[],done:false,at:Date.now()};pend.set(key,ex)}
+    if(title&&!ex.src.includes(title))ex.src.push(title);
+    touched.add(key);
+  }
+  const ops=[...touched].map(k=>{const x=pend.get(k);const d=Object.assign({},x);delete d.id;return {id:x.id,data:d}});
+  shopWrite(ops);return ops.length;
+}
+function addRecipeToShop(r,k){
+  const n=mergeIntoShop((r.ingredients||[]).map(i=>Object.assign({},i,{k})),r.title);
+  toast(plural(n,"ingrédient")+" ajouté"+(n>1?"s":"")+" aux courses.",()=>go("courses"),"Voir la liste");
+}
+const shopQ=x=>x.q==null?"":x.u==="ml"?(x.q>=1000?fmtQ(x.q/1000,"l",1,true):x.q>=50?fmtQ(x.q/10,"cl",1,true):fmtQ(x.q,"ml",1,true)):fmtQ(x.q,x.u,1,true);
+function shopLi(x){
+  return `<li><button class="si" data-id="${esc(x.id)}" aria-pressed="${!!x.done}"><span class="box"></span><span class="sq">${esc(shopQ(x))}</span><span class="sn">${esc(x.n)}${x.src&&x.src.length?`<small>${esc(x.src.join(", "))}</small>`:""}</span></button><button class="sx" data-x="${esc(x.id)}" aria-label="Retirer ${esc(x.n)} de la liste">×</button></li>`;
+}
+function renderShop(){
+  const had=document.activeElement&&document.activeElement.id==="si";
+  const byN=(a,b)=>norm(a.n).localeCompare(norm(b.n));
+  const todo=shop.filter(x=>!x.done).sort(byN),done=shop.filter(x=>x.done).sort(byN);
+  app.innerHTML=`<main class="page">
+    <button class="lnk crumb" id="back">‹ Recettes</button>
+    <header class="rhead"><h1>Courses</h1><p class="sub">${todo.length?plural(todo.length,"article")+" à acheter":shop.length?"Tout est dans le panier.":"La liste est vide."}</p></header>
+    ${shopOk?"":`<p class="warn">La liste n'est pas accessible : les règles de sécurité Firestore doivent être mises à jour.</p>`}
+    <form class="sadd" id="sf"><input class="in" id="si" autocomplete="off" enterkeyhint="done" placeholder="Ajouter : 2 citrons, papier cuisson…" value="${esc(shopDraft)}" aria-label="Ajouter un article"><button class="lnk" type="submit">Ajouter</button></form>
+    ${todo.length?`<ul class="shop">${todo.map(shopLi).join("")}</ul>`:""}
+    ${done.length?`<h2 class="sec-t pan">Dans le panier</h2><ul class="shop done">${done.map(shopLi).join("")}</ul>`:""}
+    ${shop.length?"":`<p class="empty">Ouvre une recette et touche « Ajouter aux courses » : ses ingrédients arrivent ici, recalculés pour le nombre de personnes choisi et additionnés avec ceux des autres recettes.</p>`}
+    ${shop.length?`<div class="foot">${done.length?'<button class="lnk" id="cd">Retirer les articles cochés</button>':""}<button class="lnk del" id="ca">${clrArm>Date.now()?"Confirmer : tout vider":"Vider la liste"}</button></div>`:""}
+  </main>`;
+  document.getElementById("back").onclick=()=>go("list");
+  const si=document.getElementById("si");
+  si.oninput=e=>{shopDraft=e.target.value};
+  if(had){si.focus();si.setSelectionRange(si.value.length,si.value.length)}
+  document.getElementById("sf").onsubmit=e=>{e.preventDefault();const it=parseLine(si.value);if(!it||it.sec||!it.n){return}
+    mergeIntoShop([it],"");shopDraft="";renderShop();document.getElementById("si").focus()};
+  app.querySelectorAll(".si").forEach(b=>b.onclick=()=>{const x=shop.find(y=>y.id===b.dataset.id);if(!x)return;const d=Object.assign({},x,{done:!x.done});delete d.id;shopWrite([{id:x.id,data:d}]);renderShop()});
+  app.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{const x=shop.find(y=>y.id===b.dataset.x);if(!x)return;shopWrite([{id:x.id}]);renderShop();
+    toast("« "+x.n+" » retiré.",()=>{const d=Object.assign({},x);delete d.id;shopWrite([{id:x.id,data:d}]);renderShop()})});
+  const cd=document.getElementById("cd");
+  if(cd)cd.onclick=()=>{const gone=shop.filter(x=>x.done);shopWrite(gone.map(x=>({id:x.id})));renderShop();
+    toast(plural(gone.length,"article")+" retiré"+(gone.length>1?"s":"")+".",()=>{shopWrite(gone.map(x=>{const d=Object.assign({},x);delete d.id;return {id:x.id,data:d}}));renderShop()})};
+  const ca=document.getElementById("ca");
+  if(ca)ca.onclick=()=>{
+    if(clrArm<Date.now()){clrArm=Date.now()+4000;renderShop();setTimeout(()=>{if(view==="shop"&&clrArm&&clrArm<Date.now()){clrArm=0;renderShop()}},4100);return}
+    clrArm=0;const gone=shop.slice();shopWrite(gone.map(x=>({id:x.id})));renderShop();
+    toast("Liste vidée.",()=>{shopWrite(gone.map(x=>{const d=Object.assign({},x);delete d.id;return {id:x.id,data:d}}));renderShop()})};
 }
 
 /* ---------- theme ---------- */
@@ -362,13 +447,14 @@ function go(v,id){
 function route(){
   const h=location.hash.slice(1);
   if(!cur){try{cur=sessionStorage.getItem("cur")||null}catch(e){}}
-  const v=["recette","cuisine","edition","nouvelle","sauvegarde"].includes(h)?h:"list";
+  const v=["recette","cuisine","edition","nouvelle","sauvegarde","courses"].includes(h)?h:"list";
   if(v!=="cuisine"&&!cookEl.hidden) closeCook(true);
   if(v==="recette"){if(!byId(cur)&&ready) return go("list");view="detail"}
   else if(v==="cuisine"){view="detail";if(byId(cur)){render();openCook();return}}
   else if(v==="edition"){view="edit";draft=null}
   else if(v==="nouvelle"){view="edit";cur=null;draft=null}
   else if(v==="sauvegarde") view="backup";
+  else if(v==="courses") view="shop";
   else view="list";
   render();window.scrollTo(0,0);
 }
@@ -379,6 +465,7 @@ function render(){
   else if(view==="detail") renderDetail();
   else if(view==="edit") renderEdit();
   else if(view==="backup") renderBackup();
+  else if(view==="shop") renderShop();
 }
 const plural=(n,w)=>n+" "+w+(n>1?"s":"");
 function renderList(){
@@ -388,7 +475,7 @@ function renderList(){
   const chapters=CATS.map(([k,l])=>[l,list.filter(r=>catKey(r.cat)===k)]).filter(c=>c[1].length);
   app.innerHTML=`<main class="page">
     <div class="mast"><div><h1>Recettes</h1><p class="sub">${ready?(recipes.length?plural(recipes.length,"recette")+" dans le carnet":"Un carnet encore vierge"):"Ouverture du carnet…"}</p></div>
-    ${canWrite?'<button class="lnk" id="add">Écrire une recette</button>':""}</div>
+    <div class="mlinks">${canWrite?'<button class="lnk" id="add">Écrire une recette</button>':""}<button class="lnk" id="sh">Courses${shop.filter(x=>!x.done).length?" ("+shop.filter(x=>!x.done).length+")":""}</button></div></div>
     ${recipes.length||q?`<input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Chercher une recette ou un ingrédient" value="${esc(q)}" aria-label="Rechercher une recette ou un ingrédient">`:""}${q&&ready?`<p class="note qn">${list.length?plural(list.length,"recette")+" trouvée"+(list.length>1?"s":""):"Aucune recette trouvée"}<button class="lnk" id="qx">Effacer</button></p>`:""}
     ${loadNote?`<p class="note">${esc(loadNote)}</p>`:""}
     ${!ready?"":chapters.length?chapters.map(([l,rs])=>`<section class="chap tone" style="--c:${COL[catKey(rs[0].cat)]}"><h2>${l}</h2>${rs.map(entry).join("")}</section>`).join(""):
@@ -400,6 +487,7 @@ function renderList(){
   if(qi) qi.oninput=e=>{q=e.target.value;const p=qi.selectionStart;renderList();const n=document.getElementById("q");if(n){n.focus();n.setSelectionRange(p,p)}};
   app.querySelectorAll(".entry").forEach(b=>b.onclick=()=>{const r=byId(b.dataset.id);serves=r.serves||4;go("recette",r.id)});
   const a=document.getElementById("add");if(a)a.onclick=()=>go("nouvelle");
+  document.getElementById("sh").onclick=()=>go("courses");
   document.getElementById("bk").onclick=()=>go("sauvegarde");
   const lo=document.getElementById("lo");if(lo)lo.onclick=logout;
   document.getElementById("th").onclick=()=>{toggleTheme();renderList()};
@@ -423,7 +511,7 @@ function renderDetail(){
     <button class="lnk crumb" id="back">‹ Recettes</button>
     <header class="rhead"><div class="k">${CAT1[catKey(r.cat)]}${r.time?" · "+esc(r.time):""}</div><h1>${esc(r.title)}</h1>
     ${forCtl("for")}
-    <div class="acts"><button class="solid" id="cook1">Cuisiner</button>${canWrite?'<button class="lnk" id="ed">Modifier</button>':""}</div></header>
+    <div class="acts"><button class="solid" id="cook1">Cuisiner</button><button class="lnk" id="tosh">Ajouter aux courses</button>${canWrite?'<button class="lnk" id="ed">Modifier</button>':""}</div></header>
     </div></div><main class="page">
     <h2 class="sec-t">Ingrédients</h2>${ingList(r,k)}
     <hr>
@@ -433,6 +521,7 @@ function renderDetail(){
   </main></div>`;
   document.getElementById("back").onclick=()=>go("list");
   document.getElementById("cook1").onclick=()=>go("cuisine");
+  document.getElementById("tosh").onclick=()=>addRecipeToShop(r,k);
   const e=document.getElementById("ed");if(e)e.onclick=()=>go("edition");
   app.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{serves=Math.max(1,Math.min(40,serves+ +b.dataset.s));renderDetail()});
 }
@@ -511,9 +600,9 @@ function renderBackup(){
     toast(plural(n,"recette")+" importée"+(n>1?"s":"")+".");go("list")};
 }
 let tt=null;
-function toast(msg,undo){
+function toast(msg,undo,label){
   const t=document.getElementById("toast"),b=document.getElementById("tbtn");
-  document.getElementById("tmsg").textContent=msg;b.hidden=!undo;b.onclick=()=>{t.classList.remove("on");undo&&undo()};
+  document.getElementById("tmsg").textContent=msg;b.hidden=!undo;b.textContent=label||"Annuler";b.onclick=()=>{t.classList.remove("on");undo&&undo()};
   t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),undo?7000:2600);
 }
 
