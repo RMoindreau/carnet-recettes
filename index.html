@@ -436,7 +436,7 @@ function renderShop(){
     ${AISLES.map(([a,l])=>{const its=todo.filter(x=>aisleOf(x)===a);return its.length?`<h2 class="aisle">${l}</h2><ul class="shop">${its.map(shopLi).join("")}</ul>`:""}).join("")}
     ${done.length?`<h2 class="sec-t pan">Dans le panier</h2><ul class="shop done">${done.map(shopLi).join("")}</ul>`:""}
     ${shop.length?"":`<p class="empty">Ouvre une recette et touche « Ajouter aux courses » : ses ingrédients arrivent ici, recalculés pour le nombre de personnes choisi et additionnés avec ceux des autres recettes.</p>`}
-    ${shop.length?`<div class="foot">${todo.length?`<button class="lnk" id="ea">${editAisles?"Terminer":"Changer les rayons"}</button>`:""}${done.length?'<button class="lnk" id="cd">Retirer les articles cochés</button>':""}<button class="lnk del" id="ca">${clrArm>Date.now()?"Confirmer : tout vider":"Vider la liste"}</button></div>`:""}
+    ${shop.length?`<div class="foot">${todo.length?`<button class="lnk" id="sht">Envoyer la liste</button>`:""}${todo.length?`<button class="lnk" id="ea">${editAisles?"Terminer":"Changer les rayons"}</button>`:""}${done.length?'<button class="lnk" id="cd">Retirer les articles cochés</button>':""}<button class="lnk del" id="ca">${clrArm>Date.now()?"Confirmer : tout vider":"Vider la liste"}</button></div>`:""}
   </main>`;
   document.getElementById("back").onclick=()=>go("list");
   const si=document.getElementById("si");
@@ -448,6 +448,7 @@ function renderShop(){
   app.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{const x=shop.find(y=>y.id===b.dataset.x);if(!x)return;shopWrite([{id:x.id}]);renderShop();
     toast("« "+x.n+" » retiré.",()=>{const d=Object.assign({},x);delete d.id;shopWrite([{id:x.id,data:d}]);renderShop()})});
   app.querySelectorAll("[data-a]").forEach(sel=>sel.onchange=()=>{const x=shop.find(y=>y.id===sel.dataset.a);if(x){setAisle(x,sel.value);renderShop()}});
+  const sht=document.getElementById("sht");if(sht)sht.onclick=()=>shareText("Liste de courses",shopText(),"Liste");
   const ea=document.getElementById("ea");if(ea)ea.onclick=()=>{editAisles=!editAisles;renderShop()};
   const cd=document.getElementById("cd");
   if(cd)cd.onclick=()=>{const gone=shop.filter(x=>x.done);shopWrite(gone.map(x=>({id:x.id})));renderShop();
@@ -457,6 +458,28 @@ function renderShop(){
     if(clrArm<Date.now()){clrArm=Date.now()+4000;renderShop();setTimeout(()=>{if(view==="shop"&&clrArm&&clrArm<Date.now()){clrArm=0;renderShop()}},4100);return}
     clrArm=0;const gone=shop.slice();shopWrite(gone.map(x=>({id:x.id})));renderShop();
     toast("Liste vidée.",()=>{shopWrite(gone.map(x=>{const d=Object.assign({},x);delete d.id;return {id:x.id,data:d}}));renderShop()})};
+}
+
+/* ---------- sharing ---------- */
+async function shareText(title,text,what){
+  if(navigator.share){try{await navigator.share({title,text});return}catch(e){if(e&&e.name==="AbortError")return}}
+  try{await navigator.clipboard.writeText(text);toast(what+" copiée : colle-la où tu veux.")}catch(e){toast("Le partage n'est pas disponible sur cet appareil.")}
+}
+function recipeText(r,k){
+  const n=Math.round((r.serves||serves)*k),L=[r.title];
+  L.push(["Pour "+n+" "+(n>1?"personnes":"personne"),r.time].filter(Boolean).join(" · "),"");
+  const ing=(r.ingredients||[]).map(it=>{const l=lineOf(it,k);return l.sec?"\n"+l.sec+" :":"• "+[l.q,l.n].filter(Boolean).join(" ")});
+  if(ing.length)L.push("INGRÉDIENTS",...ing,"");
+  const st=r.steps||[];
+  if(st.length)L.push("PRÉPARATION",...st.map((x,i)=>(i+1)+". "+x),"");
+  if(r.notes)L.push("Notes : "+r.notes);
+  return L.join("\n").replace(/\n{3,}/g,"\n\n").trim();
+}
+function shopText(){
+  const todo=shop.filter(x=>!x.done),L=["Liste de courses"];
+  for(const [a,l] of AISLES){const its=todo.filter(x=>aisleOf(x)===a).sort((x,y)=>norm(x.n).localeCompare(norm(y.n)));
+    if(its.length)L.push("",l.toUpperCase(),...its.map(x=>"• "+[shopQ(x),x.n].filter(Boolean).join(" ")))}
+  return L.join("\n");
 }
 
 /* ---------- cooking progress ---------- */
@@ -559,7 +582,7 @@ function renderDetail(){
     <button class="lnk crumb" id="back">‹ Recettes</button>
     <header class="rhead"><div class="k">${CAT1[catKey(r.cat)]}${r.time?" · "+esc(r.time):""}</div><h1>${esc(r.title)}</h1>
     ${forCtl("for")}
-    <div class="acts">${(()=>{const p=getProg();return p&&p.id===r.id&&p.pos.k!=="c"?`<button class="solid" id="cook1">Reprendre ${p.pos.k==="s"?"à l'étape "+p.pos.n:"la recette"}</button><button class="lnk" id="restart">Recommencer</button>`:'<button class="solid" id="cook1">Cuisiner</button>'})()}<button class="lnk" id="tosh">Ajouter aux courses</button>${canWrite?'<button class="lnk" id="ed">Modifier</button>':""}</div></header>
+    <div class="acts">${(()=>{const p=getProg();return p&&p.id===r.id&&p.pos.k!=="c"?`<button class="solid" id="cook1">Reprendre ${p.pos.k==="s"?"à l'étape "+p.pos.n:"la recette"}</button><button class="lnk" id="restart">Recommencer</button>`:'<button class="solid" id="cook1">Cuisiner</button>'})()}<button class="lnk" id="tosh">Ajouter aux courses</button><button class="lnk" id="shr">Partager</button>${canWrite?'<button class="lnk" id="ed">Modifier</button>':""}</div></header>
     </div></div><main class="page">
     <h2 class="sec-t">Ingrédients</h2>${ingList(r,k)}
     <hr>
@@ -571,6 +594,7 @@ function renderDetail(){
   document.getElementById("cook1").onclick=()=>go("cuisine");
   const rs=document.getElementById("restart");if(rs)rs.onclick=()=>{setProg(null);go("cuisine")};
   document.getElementById("tosh").onclick=()=>addRecipeToShop(r,k);
+  document.getElementById("shr").onclick=()=>shareText(r.title,recipeText(r,k),"Recette");
   const e=document.getElementById("ed");if(e)e.onclick=()=>go("edition");
   app.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{serves=Math.max(1,Math.min(40,serves+ +b.dataset.s));renderDetail()});
 }
