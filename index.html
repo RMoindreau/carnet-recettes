@@ -516,7 +516,7 @@ function shopText(){
 /* ---------- meal timeline (« À table ») ---------- */
 const WAIT_RE=/(four|enfourn|°|repos|reposer|refriger|frigo|mariner|marinade|lever|pousse|refroidir|tiedir|mijot|laisser|congel|infuser|gril|cuire a blanc)/;
 const BUSY_RE=/(en remuant|sans cesser|en fouettant|en melangeant|surveill)/;
-function stepTimes(r){
+function stepTimes(r,P){
   const st=r.steps||[],saved=Array.isArray(r.stepTimes)?r.stepTimes:[];
   const inf=st.map(t=>{const n=norm(t),d=findTime(t);
     if(/prechauff/.test(n))return {a:0,w:0,known:true,pre:true};
@@ -530,7 +530,14 @@ function stepTimes(r){
     const rem=total>known?total-known:unk.length*5;
     inf.forEach((x,i)=>{if(!x.known)x.a=Math.max(Math.min(20,Math.max(3,Math.round(lens[i]/3))),Math.min(30,Math.round(rem*lens[i]/sum)))});
   }
-  return inf.map((x,i)=>saved[i]&&typeof saved[i].a==="number"&&!x.pre?{a:saved[i].a,w:saved[i].w||0,user:true,known:true,oven:x.oven}:x);
+  const ms=Array.isArray(r.mesures)?r.mesures:[];
+  return inf.map((x,i)=>{
+    if(saved[i]&&typeof saved[i].a==="number"&&!x.pre)return {a:saved[i].a,w:saved[i].w||0,user:true,known:true,oven:x.oven};
+    const v=ms[i]&&Array.isArray(ms[i].v)?ms[i].v:[];
+    if(!x.known&&!x.pre&&v.length){const est=v.map(o=>o.m*Math.sqrt((P||r.serves||o.p)/(o.p||1))).sort((a,b)=>a-b),h=est.length>>1;
+      const med=est.length%2?est[h]:(est[h-1]+est[h])/2;return Object.assign({},x,{a:Math.max(1,Math.round(med)),meas:v.length})}
+    return x;
+  });
 }
 const hm=m=>{m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
 const toMin=t=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t||"");return m?(+m[1])*60+(+m[2]):1200};
@@ -541,7 +548,7 @@ function schedule(items){
     const busy=[],oven=[],ev=[];
     for(const it of order){
       const r=byId(it.id);if(!r)continue;
-      const T=stepTimes(r);let E=toMin(it.at||meal.at);const mine=[];
+      const T=stepTimes(r,it.serves);let E=toMin(it.at||meal.at);const mine=[];
       for(let i=T.length-1;i>=0;i--){
         const t=T[i];if(t.pre)continue;
         const {a,w}=t;let aEnd=E-w;
@@ -554,7 +561,7 @@ function schedule(items){
         const aStart=aEnd-a;
         if(a>0)busy.push({s:aStart,e:aEnd});
         if(t.oven&&w>0)oven.push({s:aEnd,e:aEnd+w});
-        const e={id:r.id,i,a,w,s:aStart,ae:aEnd,we:aEnd+w,est:!t.known,oven:t.oven};ev.push(e);mine.push(e);
+        const e={id:r.id,i,a,w,s:aStart,ae:aEnd,we:aEnd+w,est:!t.known&&!t.meas,meas:t.meas,oven:t.oven};ev.push(e);mine.push(e);
         E=aStart;
       }
       T.forEach((t,i)=>{if(!t.pre)return;const nx=mine.filter(e=>e.i>i&&e.oven).sort((x,y)=>x.i-y.i)[0];
@@ -624,7 +631,7 @@ function renderMeal(){
       const r=byId(e.id),c=COL[catKey(r.cat)],k=`${e.id}|${e.i}`;
       if(e.pre)return `<li><span class="h">${hm(e.s)}</span><div><span class="who" style="color:${c}">${esc(r.title)}, étape ${e.i+1}</span><span class="tx">${esc(r.steps[e.i])}</span><span class="dur nb">environ 15 min avant d'enfourner</span></div></li>`;
       return `<li><span class="h">${hm(e.s)}</span><div><span class="who" style="color:${c}">${esc(r.title)}, étape ${e.i+1}</span><span class="tx">${esc(r.steps[e.i])}</span>
-      <button class="dur" data-k="${esc(k)}">${e.a?e.a+" min":""}${e.a&&e.w?" puis ":""}${e.w?`${e.w} min d'attente, jusqu'à ${hm(e.we)}`:""}${e.oven&&e.w?" · four":""}${e.est?" · estimé":""}</button>
+      <button class="dur" data-k="${esc(k)}">${e.a?e.a+" min":""}${e.a&&e.w?" puis ":""}${e.w?`${e.w} min d'attente, jusqu'à ${hm(e.we)}`:""}${e.oven&&e.w?" · four":""}${e.meas?" · mesuré"+(e.meas>1?" ("+e.meas+" fois)":""):e.est?" · estimé":""}</button>
       ${mealEdit===k?`<span class="ded"><label>Actif <input type="number" min="0" max="600" inputmode="numeric" id="ea" value="${e.a}"> min</label><label>Attente <input type="number" min="0" max="1440" inputmode="numeric" id="ew" value="${e.w}"> min</label><button class="lnk" id="eok">Enregistrer</button></span>`:""}</div></li>`}).join("")}
 </ol>
     <div class="foot"><button class="lnk" id="mshop">Ajouter tout le repas aux courses</button><button class="lnk del" id="mclr">Effacer le repas</button></div>`:""}
@@ -803,7 +810,8 @@ function renderEdit(){
     const old=byId(cur);
     const id=old?old.id:(norm(d.title).replace(/[^a-z0-9]+/g,"-").slice(0,40).replace(/^-|-$/g,"")||"r")+"-"+Math.random().toString(36).slice(2,7);
     const st=old&&Array.isArray(old.stepTimes)?d.steps.map(t=>{const j=(old.steps||[]).indexOf(t);return j>=0&&old.stepTimes[j]?old.stepTimes[j]:null}):null;
-    const rec=Object.assign({},d,{id,created:old&&old.created||Date.now(),updated:Date.now()},st&&st.some(Boolean)?{stepTimes:st}:{});
+    const ms=old&&Array.isArray(old.mesures)?d.steps.map(t=>{const j=(old.steps||[]).indexOf(t);return j>=0&&old.mesures[j]?old.mesures[j]:null}):null;
+    const rec=Object.assign({},d,{id,created:old&&old.created||Date.now(),updated:Date.now()},st&&st.some(Boolean)?{stepTimes:st}:{},ms&&ms.some(Boolean)?{mesures:ms}:{});
     const btn=document.getElementById("sv");btn.disabled=true;btn.textContent="Enregistrement…";
     try{await save(rec);draft=null;serves=rec.serves;
       if(!FB) recipes=local.load();
@@ -868,6 +876,7 @@ async function askWake(){try{if("wakeLock" in navigator){wake=await navigator.wa
 function closeCook(fromRoute){
   cookEl.hidden=true;document.body.style.overflow="";
   try{if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}catch(e){}
+  closeDwell();if(dwell){dwell.slide=null;const p=getProg();if(p&&p.id===dwell.id){p.dw=dwell.dw;p.bad=dwell.bad;setProg(p)}}
   if(!activeTimers()){try{wake&&wake.release()}catch(e){}wake=null}
   drawTimers();
   if(!fromRoute) go("recette");
@@ -939,8 +948,31 @@ function upd(){
   document.getElementById("cbar").style.width=(slides>1?i/(slides-1)*100:0)+"%";
   if(cookEl.hidden)return;
   const pos=i===0?{k:"c"}:i<=nIng?{k:"i",p:i}:i<=nIng+ns?{k:"s",n:i-nIng}:{k:"e"};
-  if(pos.k==="e")setProg(null);
-  else if(pos.k!=="c"||(getProg()&&getProg().id===r.id))setProg({id:r.id,serves,pos,at:Date.now()});
+  if(dwell&&dwell.id===r.id&&dwell.slide===i)return;
+  if(!dwell||dwell.id!==r.id){const p=getProg();dwell={id:r.id,dw:p&&p.id===r.id&&p.dw?p.dw:{},bad:p&&p.id===r.id&&p.bad?p.bad:[],slide:null,step:null,t:0}}
+  closeDwell();dwell.slide=i;dwell.step=pos.k==="s"?pos.n:null;dwell.t=Date.now();
+  if(pos.k==="e"){commitDwell(r);setProg(null)}
+  else if(pos.k!=="c"||(getProg()&&getProg().id===r.id))setProg({id:r.id,serves,pos,at:Date.now(),dw:dwell.dw,bad:dwell.bad});
+}
+// Temps passé sur chaque étape : sert à mesurer le temps réel de préparation
+let dwell=null;
+function closeDwell(){
+  if(!dwell||!dwell.step||!dwell.t)return;
+  const dt=(Date.now()-dwell.t)/1000;
+  if(dt>3600){if(!dwell.bad.includes(dwell.step))dwell.bad.push(dwell.step)}
+  else if(dt>=8)dwell.dw[dwell.step]=(dwell.dw[dwell.step]||0)+dt;
+  dwell.t=0;
+}
+function commitDwell(r){
+  if(!dwell||dwell.id!==r.id||!canWrite)return;
+  const T=stepTimes(r),ms=(Array.isArray(r.mesures)?r.mesures.slice():[]);while(ms.length<T.length)ms.push(null);
+  let n=0;
+  T.forEach((t,i)=>{const sec=dwell.dw[i+1];
+    if(t.pre||t.user||(t.known&&!t.meas)||!sec||sec<15||dwell.bad.includes(i+1))return;
+    const v=(ms[i]&&Array.isArray(ms[i].v)?ms[i].v:[]).concat([{m:Math.round(sec/6)/10,p:serves||r.serves||4}]).slice(-5);
+    ms[i]={v};n++});
+  dwell=null;
+  if(n){save(Object.assign({},r,{mesures:ms.map(x=>x||null)}));toast("Durées de préparation mises à jour.")}
 }
 deck.addEventListener("scroll",()=>requestAnimationFrame(upd),{passive:true});
 deck.addEventListener("click",e=>{
