@@ -56,7 +56,8 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .hero.ink{--acc:light-dark(#fff6ea,var(--ink))}
 .crumb{font-size:15px;min-height:40px;text-decoration-thickness:1.5px;opacity:.9}
 /* contents */
-.logo{font-size:clamp(84px,27vw,150px);line-height:.84;margin-top:8px}
+.brand{display:flex;align-items:center;gap:14px;margin-top:6px}.brand .mark{width:clamp(56px,15vw,74px);height:auto;flex:none;display:block;color:var(--acc);margin-left:-6px}.mark g{stroke-width:15px}.mark g[opacity]{stroke-width:10px}.mark path[stroke-width]{stroke-width:9px}
+.logo{font-size:clamp(52px,15vw,76px);line-height:.9}
 .hrow{display:flex;justify-content:space-between;gap:12px;font-weight:700;font-size:15px;margin-top:8px}
 .search{width:100%;margin-top:16px;border:0;background:var(--bg);color:var(--ink);min-height:50px;font-size:17px;padding:0 14px;font-weight:500}
 .search::placeholder{color:var(--soft)}
@@ -210,11 +211,11 @@ textarea.in{border:2px solid var(--ink);padding:12px 14px;min-height:200px;line-
 .cing .q{text-align:right;white-space:nowrap;font-weight:800;padding:.24em 0;color:var(--acc)}
 .cing .n{padding:.24em 0}
 .cing .s{grid-column:1/-1;font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;font-size:.85em;padding:.45em 0 0;color:var(--acc)}
-.snum{font-family:Anton,Impact,sans-serif;color:var(--acc);font-size:clamp(110px,22vh,240px);line-height:.86}
-.snum small{font-size:.28em;opacity:.7}
-.snum.time{font-size:clamp(64px,min(25vw,13vh),170px);white-space:nowrap}
-.snum small.who{display:block;font-family:Archivo,sans-serif;font-weight:800;text-transform:uppercase;font-size:clamp(14px,2.1vh,19px);letter-spacing:.02em;opacity:1;margin-top:10px;line-height:1.2}
-.stext{flex:1;min-height:0;overflow:hidden;font-size:44px;line-height:1.14;font-weight:700;margin-top:14px;letter-spacing:-.005em}
+.snum{font-family:Anton,Impact,sans-serif;color:var(--acc);font-size:clamp(36px,5.5vh,56px);line-height:1;display:flex;align-items:baseline;flex-wrap:wrap;gap:0 .3em}
+.snum small{font-size:.55em;opacity:.7}
+.snum.time{white-space:nowrap}.snum.big{font-size:clamp(56px,10vh,110px)}
+.snum small.who{font-family:Archivo,sans-serif;font-weight:800;text-transform:uppercase;font-size:clamp(14px,2.1vh,19px);letter-spacing:.02em;opacity:1;line-height:1.2;white-space:normal}
+.stext{flex:1;min-height:0;overflow:hidden;font-size:44px;line-height:1.14;font-weight:700;margin-top:10px;letter-spacing:-.005em}
 .sfoot{padding-top:12px;border-top:2px solid color-mix(in oklab,currentColor 35%,transparent);display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;font-size:clamp(16px,2.3vh,21px);font-weight:600}
 .sfoot .u b{font-weight:800}
 .sfoot .go{margin-left:auto;background:var(--fgc);color:var(--bgc);text-decoration:none;font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;font-size:clamp(22px,3.2vh,30px);padding:10px 16px;min-height:56px}
@@ -750,7 +751,7 @@ function renderList(){
   const nShop=shop.filter(x=>!x.done).length,mI=meal.items.filter(x=>byId(x.id));
   BAR("#e04a2b");
   app.innerHTML=`<header class="hero"><div class="hw">
-    <h1 class="logo">Faitout</h1>
+    <div class="brand"><svg class="mark" viewBox="60 40 392 400" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"> <g stroke-width="4" opacity=".75">  <path d="M232 146c-12-16 10-26 0-42s8-24 2-36"/><path d="M262 140c-10-18 14-28 2-46s10-26 4-38"/><path d="M292 148c-12-14 8-24 0-38"/> </g> <g stroke-width="7">  <path d="M106 266v82c0 36 68 60 150 60s150-24 150-60v-82"/>  <path d="M106 280c-18 0-30 4-30 14s12 16 30 16M406 280c18 0 30 4 30 14s-12 16-30 16"/>  <path d="M98 262c0 19 71 34 158 34s158-15 158-34"/>  <path d="M98 262c2-48 70-78 158-78s156 30 158 78"/>  <path d="M228 186v-22c0-6 13-10 28-10s28 4 28 10v22"/><ellipse cx="256" cy="164" rx="28" ry="8"/> </g> <g stroke-width="3.5" opacity=".7">  <path d="M370 300v66M384 296v60M356 304v70M342 306v72"/>  <path d="M352 214c20 10 34 22 40 36M330 206c26 12 44 28 52 44"/> </g> <path d="M120 432h272" stroke-width="3" opacity=".5"/></g></svg><h1 class="logo">Faitout</h1></div>
     <div class="hrow"><span>${ready?(recipes.length?plural(recipes.length,"recette"):"Carnet vierge"):"Ouverture…"}</span></div>${loadNote?`<p class="qn">${esc(loadNote)}</p>`:""}
     ${recipes.length||q?`<input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Chercher une recette ou un ingrédient" value="${esc(q)}" aria-label="Rechercher une recette ou un ingrédient">`:""}${q&&ready?`<p class="qn">${list.length?plural(list.length,"recette")+" trouvée"+(list.length>1?"s":""):"Aucune recette trouvée"}<button class="lnk" id="qx">Effacer</button></p>`:""}
   </div></header>
@@ -1100,7 +1101,7 @@ function buildMealDeck(at){
   const total=sch.ev.filter(e=>!e.serve).length;let n=0;
   for(const e of sch.ev){
     if(e.serve){const ts=e.ids.map(id=>byId(id)).filter(Boolean);
-      h+=`<section class="slide end"><div class="snum time">${hm(e.s)}</div><h2>À table</h2><p class="notes">${esc(ts.map(r=>r.title).join(", "))}</p></section>`;mealSlides.push({t:"v",key:"v"+e.s});continue}
+      h+=`<section class="slide end"><div class="snum time big">${hm(e.s)}</div><h2>À table</h2><p class="notes">${esc(ts.map(r=>r.title).join(", "))}</p></section>`;mealSlides.push({t:"v",key:"v"+e.s});continue}
     n++;const r=byId(e.id),x=items.find(y=>y.id===e.id),k=(x.serves||r.serves||4)/(r.serves||4),c=COL[catKey(r.cat)],txt=r.steps[e.i];
     const ns=norm(txt),used=(r.ingredients||[]).filter(i=>!i.sec&&keyOf(i.n)).map(i=>({key:keyOf(i.n),l:lineOf(i,k)})).filter(o=>ns.includes(o.key)).slice(0,4);
     const min=e.pre?0:(e.w||findTime(txt));
