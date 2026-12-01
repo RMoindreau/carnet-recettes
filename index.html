@@ -1011,20 +1011,31 @@ function paginate(r,k){
   if(pg.length) pages.push(pg);
   return pages;
 }
+// Ingrédients cités dans une étape, sans doublon : si un même ingrédient figure dans plusieurs parties
+// (poivre de la bolognaise et de la béchamel), on garde celui de la partie dont parle l'étape.
+function stepIngs(r,k,txt){
+  const ns=norm(txt),items=[];let sec=null;
+  for(const it of r.ingredients||[]){if(it.sec){sec=it.sec;continue}const key=keyOf(it.n);if(key)items.push({key,sec,l:lineOf(it,k)})}
+  const hits=items.filter(x=>ns.includes(x.key)),score={};
+  for(const x of hits)score[x.sec]=(score[x.sec]||0)+1;
+  for(const sc of new Set(items.map(x=>x.sec)))if(sc&&norm(sc).split(/[^a-zœæ]+/).some(w=>w.length>3&&ns.includes(w.replace(/(s|x)$/,""))))score[sc]=(score[sc]||0)+3;
+  const out=new Map();
+  for(const x of hits){const p=out.get(x.key);if(!p||(score[x.sec]||0)>(score[p.sec]||0))out.set(x.key,x)}
+  return [...out.values()].slice(0,4);
+}
 function buildDeck(at){
   let posObj=typeof at==="object"&&at?at:null;if(posObj)at=0;
   const r=byId(cur);if(!r)return;
   const k=serves/(r.serves||serves);
   deck.innerHTML="";
   const pages=paginate(r,k),steps=r.steps||[];
-  const ingK=(r.ingredients||[]).filter(i=>!i.sec).map(i=>({key:keyOf(i.n),l:lineOf(i,k)})).filter(x=>x.key);
   let h=`<section class="slide cover"><div class="k">${CAT1[catKey(r.cat)]}</div><h2>${esc(r.title)}</h2>
     <div class="m">${[r.time?esc(r.time):"",plural(steps.length,"étape")].filter(Boolean).join(" · ")}</div>
     <div class="cfor"><div class="r"><button data-s="-1" aria-label="Une personne de moins">−</button><b>${serves}</b><button data-s="1" aria-label="Une personne de plus">+</button></div><span>${serves>1?"personnes":"personne"}</span></div>
     <p class="hint">Tourne les pages en glissant, ou en touchant le bord droit de l'écran.<br><span id="wk">${wake?"L'écran restera allumé.":""}</span></p></section>`;
   pages.forEach((pg,i)=>{h+=`<section class="slide"><div class="kick">Ingrédients${pages.length>1?`, ${i+1} sur ${pages.length}`:""}</div><ul class="cing">${pg.map(liOf).join("")}</ul></section>`});
   steps.forEach((s,i)=>{
-    const ns=norm(s),used=ingK.filter(x=>ns.includes(x.key)).slice(0,4),min=findTime(s);
+    const used=stepIngs(r,k,s),min=findTime(s);
     h+=`<section class="slide"><div class="snum">${i+1}<small> sur ${steps.length}</small></div><div class="stext">${esc(s)}</div>
       ${used.length||min?`<div class="sfoot">${used.map(x=>`<span class="u"><b>${esc(x.l.q)}</b> ${esc(x.l.n)}</span>`).join("")}
       ${min?`<button class="lnk go" data-t="${min}" data-l="${i+1}">Minuteur ${durTxt(min)}</button>`:""}</div>`:""}</section>`;
@@ -1172,7 +1183,7 @@ function buildMealDeck(at){
     if(e.serve){const ts=e.ids.map(id=>byId(id)).filter(Boolean);
       h+=`<section class="slide end"><div class="snum time big">${hm(e.s)}</div><h2>À table</h2><p class="notes">${esc(ts.map(r=>r.title).join(", "))}</p></section>`;mealSlides.push({t:"v",key:"v"+e.s});continue}
     n++;const r=byId(e.id),x=items.find(y=>y.id===e.id),k=(x.serves||r.serves||4)/(r.serves||4),c=COL[catKey(r.cat)],txt=r.steps[e.i];
-    const ns=norm(txt),used=(r.ingredients||[]).filter(i=>!i.sec&&keyOf(i.n)).map(i=>({key:keyOf(i.n),l:lineOf(i,k)})).filter(o=>ns.includes(o.key)).slice(0,4);
+    const used=stepIngs(r,k,txt);
     const min=e.pre?0:(e.w||findTime(txt));
     h+=`<section class="slide" data-cv="${CV(r.cat)}" data-bar="${COL[catKey(r.cat)]}"><div class="snum time">${hm(e.s)}<small class="who">${esc(r.title)}, étape ${e.i+1}</small></div><div class="stext">${esc(txt)}</div>
       ${used.length||min?`<div class="sfoot">${used.map(o=>`<span class="u"><b>${esc(o.l.q)}</b> ${esc(o.l.n)}</span>`).join("")}${min?`<button class="lnk go" data-t="${min}" data-l="${e.i+1}" data-r="${esc(r.id)}">Minuteur ${durTxt(min)}</button>`:""}</div>`:""}</section>`;
