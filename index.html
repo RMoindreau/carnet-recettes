@@ -543,7 +543,7 @@ async function shareText(title,text,what){
 }
 function recipeText(r,k){
   const n=Math.round((r.serves||serves)*k),L=[r.title];
-  L.push(["Pour "+n+" "+(n>1?"personnes":"personne"),r.time].filter(Boolean).join(" · "),"");
+  L.push(["Pour "+n+" "+(n>1?"personnes":"personne"),rTime(r,n)].filter(Boolean).join(" · "),"");
   const ing=(r.ingredients||[]).map(it=>{const l=lineOf(it,k);return l.sec?"\n"+l.sec+" :":"• "+[l.q,l.n].filter(Boolean).join(" ")});
   if(ing.length)L.push("INGRÉDIENTS",...ing,"");
   const st=r.steps||[];
@@ -583,6 +583,15 @@ function stepTimes(r,P){
       const med=est.length%2?est[h]:(est[h-1]+est[h])/2;return Object.assign({},x,{a:Math.max(1,Math.round(med)),meas:v.length})}
     return x;
   });
+}
+// Temps affiché : celui saisi tant que la recette n'a jamais été cuisinée jusqu'au bout,
+// puis la somme des étapes (préparation mesurée, cuisson et repos lus dans le texte).
+function rTime(r,P){
+  if(!r.faite||!(r.steps||[]).length)return r.time||"";
+  let m=stepTimes(r,P).reduce((t,x)=>t+(x.pre?0:(x.a||0)+(x.w||0)),0);
+  if(!m)return r.time||"";
+  m=m>20?Math.round(m/5)*5:Math.round(m);
+  return m<60?m+" min":Math.floor(m/60)+" h"+(m%60?" "+String(m%60).padStart(2,"0"):"");
 }
 const hm=m=>{m=((Math.round(m)%1440)+1440)%1440;return Math.floor(m/60)+"\u00a0h\u00a0"+String(m%60).padStart(2,"0")};
 const mHM=m=>{m=((Math.round(m)%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0")};
@@ -822,7 +831,7 @@ function renderChap(){
     <div class="hrow"><span>${plural(all.length,"recette")}</span></div>
     ${all.length>5?`<input class="search" id="qc" type="search" enterkeyhint="search" autocomplete="off" placeholder="Chercher ${label==="Divers"?"ici":"dans les "+label.toLowerCase()}" value="${esc(qc)}" aria-label="Chercher dans ce chapitre">`:""}
   </div></header>
-  <main class="hw chlist${showIdx?" withidx":""}">${groups.map(([L,rs])=>`<h3 class="lt" id="L-${L==="#"?"0":L}">${L}</h3>${rs.map(r=>`<button class="crow" data-id="${esc(r.id)}"><span>${esc(r.title)}</span><i>${esc(r.time||"")}</i></button>`).join("")}`).join("")||`<p class="empty">${qc?"Aucune recette trouvée.":"Ce chapitre est vide."}</p>`}</main>
+  <main class="hw chlist${showIdx?" withidx":""}">${groups.map(([L,rs])=>`<h3 class="lt" id="L-${L==="#"?"0":L}">${L}</h3>${rs.map(r=>`<button class="crow" data-id="${esc(r.id)}"><span>${esc(r.title)}</span><i>${esc(rTime(r))}</i></button>`).join("")}`).join("")||`<p class="empty">${qc?"Aucune recette trouvée.":"Ce chapitre est vide."}</p>`}</main>
   ${showIdx?`<nav class="azidx" aria-label="Aller à une lettre">${letters.map(L=>`<button data-l="${L}"${have.has(L)?"":" disabled"}>${L}</button>`).join("")}</nav>`:""}
   </div>
   <nav class="tabbar"><button id="sh"><b class="A">Courses</b><span>${(()=>{const n=shop.filter(x=>!x.done).length;return n?plural(n,"article"):"Liste vide"})()}</span></button><button id="mealk"><b class="A">À table</b><span>Préparer un repas</span></button>${canWrite?'<button id="add" aria-label="Écrire une recette"><b class="A">+</b><span>Recette</span></button>':""}</nav>`;
@@ -850,7 +859,7 @@ function entry(r){
   const terms=qTerms(),hit=n=>terms.some(t=>norm(n).replace(/[’']/g," ").includes(t));
   let l2="";
   if(terms.length){const h=ing.filter(hit);if(h.length)l2=h.slice(0,4).map(n=>`<b>${esc(n)}</b>`).join(", ")}
-  return `<button class="entry" data-id="${esc(r.id)}"><span class="t">${esc(r.title||"Sans titre")}</span><span class="tm">${esc(r.time||"")}</span>${l2?`<span class="l2">${l2}</span>`:""}</button>`;
+  return `<button class="entry" data-id="${esc(r.id)}"><span class="t">${esc(r.title||"Sans titre")}</span><span class="tm">${esc(rTime(r))}</span>${l2?`<span class="l2">${l2}</span>`:""}</button>`;
 }
 function forCtl(cls){return `<div class="${cls}">pour <button data-s="-1" aria-label="Une personne de moins">−</button><b>${serves}</b><button data-s="1" aria-label="Une personne de plus">+</button> ${serves>1?"personnes":"personne"}</div>`}
 function ingList(r,k){return `<ul class="ing">${(r.ingredients||[]).map(it=>{const l=lineOf(it,k);return l.sec?`<li><span class="s">${esc(l.sec)}</span></li>`:`<li><span class="q">${esc(l.q)}</span><span class="n">${esc(l.n)}</span></li>`}).join("")}</ul>`}
@@ -862,7 +871,7 @@ function renderDetail(){
   const k=serves/(r.serves||serves);
   app.innerHTML=`<div ${tone(r.cat)}><div class="band"><div class="page">
     <button class="lnk crumb" id="back">‹ ${fromChap?(CATS.find(c=>c[0]===fromChap)||["","Faitout"])[1]:"Faitout"}</button>
-    <header class="rhead"><div class="k">${CAT1[catKey(r.cat)]}${r.time?" · "+esc(r.time):""}</div><h1>${esc(r.title)}</h1>
+    <header class="rhead"><div class="k">${CAT1[catKey(r.cat)]}${rTime(r,serves)?" · "+esc(rTime(r,serves)):""}</div><h1>${esc(r.title)}</h1>
     ${forCtl("for")}
     <div class="acts">${(()=>{const p=getProg();return p&&p.id===r.id&&p.pos.k!=="c"?`<button class="solid" id="cook1">Reprendre ${p.pos.k==="s"?"à l'étape "+p.pos.n:"la recette"}</button><button class="lnk" id="restart">Recommencer</button>`:'<button class="solid" id="cook1">Cuisiner</button>'})()}<button class="lnk" id="tosh">Ajouter aux courses</button><button class="lnk" id="shr">Partager</button>${canWrite?'<button class="lnk" id="ed">Modifier</button>':""}</div></header>
     </div></div><main class="page">
@@ -1030,7 +1039,7 @@ function buildDeck(at){
   deck.innerHTML="";
   const pages=paginate(r,k),steps=r.steps||[];
   let h=`<section class="slide cover"><div class="k">${CAT1[catKey(r.cat)]}</div><h2>${esc(r.title)}</h2>
-    <div class="m">${[r.time?esc(r.time):"",plural(steps.length,"étape")].filter(Boolean).join(" · ")}</div>
+    <div class="m">${[esc(rTime(r,serves)),plural(steps.length,"étape")].filter(Boolean).join(" · ")}</div>
     <div class="cfor"><div class="r"><button data-s="-1" aria-label="Une personne de moins">−</button><b>${serves}</b><button data-s="1" aria-label="Une personne de plus">+</button></div><span>${serves>1?"personnes":"personne"}</span></div>
     <p class="hint">Tourne les pages en glissant, ou en touchant le bord droit de l'écran.<br><span id="wk">${wake?"L'écran restera allumé.":""}</span></p></section>`;
   pages.forEach((pg,i)=>{h+=`<section class="slide"><div class="kick">Ingrédients${pages.length>1?`, ${i+1} sur ${pages.length}`:""}</div><ul class="cing">${pg.map(liOf).join("")}</ul></section>`});
