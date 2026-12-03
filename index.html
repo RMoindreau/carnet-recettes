@@ -56,7 +56,14 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .hero.ink{--acc:light-dark(#fff6ea,var(--ink))}
 .crumb{font-size:15px;min-height:40px;text-decoration-thickness:1.5px;opacity:.9}
 /* contents */
-.brand{display:flex;align-items:center;gap:14px;margin-top:6px}.brand .mark{width:clamp(56px,15vw,74px);height:auto;flex:none;display:block;color:var(--acc);margin-left:-6px}.mark g{stroke-width:15px}.mark g[opacity]{stroke-width:10px}.mark path[stroke-width]{stroke-width:9px}
+.brand{display:flex;align-items:center;gap:14px;margin-top:6px;position:relative}
+.menub{margin-left:auto;align-self:flex-start;width:46px;height:46px;display:grid;place-items:center;flex:none;color:inherit;margin-right:-8px}
+.menub svg{width:26px;height:26px}
+.menu{position:absolute;right:0;top:50px;z-index:20;min-width:240px;background:var(--ink);color:var(--bg);display:flex;flex-direction:column;padding:6px 0;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.menu[hidden]{display:none}
+.menu button{text-align:left;padding:12px 18px;font-weight:700;font-size:16px;min-height:48px}
+.menu button+button{border-top:1px solid color-mix(in oklab,var(--bg) 18%,transparent)}
+.menu small{display:block;font-weight:500;font-size:12px;opacity:.7}.brand .mark{width:clamp(56px,15vw,74px);height:auto;flex:none;display:block;color:var(--acc);margin-left:-6px}.mark g{stroke-width:15px}.mark g[opacity]{stroke-width:10px}.mark path[stroke-width]{stroke-width:9px}
 .logo{font-size:clamp(52px,15vw,76px);line-height:.9}
 .hrow{display:flex;justify-content:space-between;gap:12px;font-weight:700;font-size:15px;margin-top:8px}
 .search{width:100%;margin-top:16px;border:0;background:var(--bg);color:var(--ink);min-height:50px;font-size:17px;padding:0 14px;font-weight:500}
@@ -96,11 +103,11 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .foot{display:flex;gap:6px 22px;flex-wrap:wrap;font-size:14px;padding-top:22px;padding-bottom:22px}
 .foot .lnk{color:var(--soft);min-height:40px}
 .listmain{padding-bottom:120px}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--dark);color:#fff6ea;display:grid;grid-template-columns:1fr 1fr auto;gap:0 14px;padding:12px max(20px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--dark);color:#fff6ea;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-areas:"sh add meal";gap:0 14px;padding:12px max(20px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
 .tabbar button{text-align:left;min-height:52px}
 .tabbar b{display:block;font-size:30px;line-height:1}
 .tabbar span{display:block;font-size:12px;font-weight:700;opacity:.7;margin-top:3px;white-space:nowrap}
-.tabbar #add{text-align:center;padding:0 4px}.tabbar #add b{font-size:40px;line-height:.75}
+.tabbar #sh{grid-area:sh}.tabbar #mealk{grid-area:meal;text-align:right}.tabbar #add{grid-area:add;text-align:center;padding:0 10px}.tabbar #add b{font-size:40px;line-height:.75}
 .resume{background:var(--dark);color:#fff6ea;padding:14px 0}
 .resume .hw{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .resume p{margin:0;font-weight:700;font-size:15px}.resume p b{display:block;font-family:Fraunces,Georgia,serif;font-variation-settings:"SOFT" 100,"WONK" 0;font-weight:760;letter-spacing:-.015em;font-size:26px;line-height:1}
@@ -783,10 +790,11 @@ function renderList(){
     .sort((a,b)=>a.title.localeCompare(b.title,"fr",{sensitivity:"base"}));
   const chapters=CATS.map(([k,l])=>[k,l,list.filter(r=>catKey(r.cat)===k)]).filter(c=>c[2].length);
   const nShop=shop.filter(x=>!x.done).length,mI=meal.items.filter(x=>byId(x.id));
-  const recent=recipes.filter(r=>r.faite).sort((a,b)=>b.faite-a.faite).slice(0,8);
   BAR("#e04a2b");
   app.innerHTML=`<header class="hero"><div class="hw">
-    <div class="brand">${MARK_SVG}<h1 class="logo">Faitout</h1></div>
+    <div class="brand">${MARK_SVG}<h1 class="logo">Faitout</h1>
+      <button class="menub" id="menub" aria-label="Menu" aria-expanded="false" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      <div class="menu" id="menu" hidden role="menu"><button role="menuitem" id="th">${isDark()?"Thème clair":"Thème sombre"}</button><button role="menuitem" id="bk">Sauvegarder ou importer</button>${user?`<button role="menuitem" id="lo">Se déconnecter<small>${esc(user.email||"")}</small></button>`:""}</div></div>
     <div class="hrow"><span>${ready?(recipes.length?plural(recipes.length,"recette"):"Carnet vierge"):"Ouverture…"}</span></div>${loadNote?`<p class="qn">${esc(loadNote)}</p>`:""}
     ${recipes.length||q?`<input class="search" id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Chercher une recette ou un ingrédient" value="${esc(q)}" aria-label="Rechercher une recette ou un ingrédient">`:""}${q&&ready?`<p class="qn">${list.length?plural(list.length,"recette")+" trouvée"+(list.length>1?"s":""):"Aucune recette trouvée"}<button class="lnk" id="qx">Effacer</button></p>`:""}
   </div></header>
@@ -794,15 +802,13 @@ function renderList(){
   <main class="listmain">
     ${!ready?"":q?(chapters.length?chapters.map(([k,l,rs])=>`<section class="chap tone" style="${CV(k)}"><div class="hw"><h2>${l}</h2>${rs.map(entry).join("")}</div></section>`).join(""):`<div class="hw"><p class="empty">Rien qui ressemble à « ${esc(q)} ».</p></div>`)
     :!recipes.length?`<div class="hw"><p class="empty">Commence par la recette que tu fais le plus souvent, celle que tu connais par cœur.</p></div>`
-    :`${recent.length?`<section class="recent"><h2 class="hw">Faites récemment</h2><div class="cards">${recent.map(r=>`<button class="rcard tone" style="${CV(r.cat)}" data-id="${esc(r.id)}"><b>${esc(r.title)}</b><span>${ago(r.faite)}</span></button>`).join("")}</div></section>`:""}
-      <div class="hw tiles">${chapters.map(([k,l,rs])=>`<button class="tile tone" style="${CV(k)}" data-ch="${k}"><b lang="fr">${l}</b><span>${rs.length}</span></button>`).join("")}</div>`}
-    <div class="hw foot"><button class="lnk" id="th">${isDark()?"Thème clair":"Thème sombre"}</button><button class="lnk" id="bk">Sauvegarder ou importer</button>${user?`<button class="lnk" id="lo">Se déconnecter</button>`:""}</div>
+    :`      <div class="hw tiles">${chapters.map(([k,l,rs])=>`<button class="tile tone" style="${CV(k)}" data-ch="${k}"><b lang="fr">${l}</b><span>${rs.length}</span></button>`).join("")}</div>`}
   </main>
-  <nav class="tabbar"><button id="sh"><b class="A">Courses</b><span>${nShop?plural(nShop,"article"):"Liste vide"}</span></button><button id="mealk"><b class="A">À table</b><span>${mI.length?hm(toMin(meal.at))+" · "+plural(mI.length,"plat"):"Préparer un repas"}</span></button>${canWrite?'<button id="add" aria-label="Écrire une recette"><b class="A">+</b><span>Recette</span></button>':""}</nav>`;
+  <nav class="tabbar">${canWrite?'<button id="add" aria-label="Écrire une recette"><b class="A">+</b><span>Recette</span></button>':'<span></span>'}<button id="sh"><b class="A">Courses</b><span>${nShop?plural(nShop,"article"):"Liste vide"}</span></button><button id="mealk"><b class="A">À table</b><span>${mI.length?hm(toMin(meal.at))+" · "+plural(mI.length,"plat"):"Préparer un repas"}</span></button></nav>`;
   const qi=document.getElementById("q");
   const qx=document.getElementById("qx");if(qx)qx.onclick=()=>{q="";renderList();const n=document.getElementById("q");if(n)n.focus()};
   if(qi) qi.oninput=e=>{q=e.target.value;const p=qi.selectionStart;renderList();const n=document.getElementById("q");if(n){n.focus();n.setSelectionRange(p,p)}};
-  app.querySelectorAll(".entry,.rcard").forEach(b=>b.onclick=()=>{const r=byId(b.dataset.id);serves=r.serves||4;fromChap=null;go("recette",r.id)});
+  app.querySelectorAll(".entry").forEach(b=>b.onclick=()=>{const r=byId(b.dataset.id);serves=r.serves||4;fromChap=null;go("recette",r.id)});
   app.querySelectorAll(".tile").forEach(b=>b.onclick=()=>{curChap=b.dataset.ch;qc="";try{sessionStorage.setItem("chap",curChap)}catch(e){}go("chapitre")});
   const a=document.getElementById("add");if(a)a.onclick=()=>go("nouvelle");
   document.getElementById("sh").onclick=()=>go("courses");
@@ -812,6 +818,11 @@ function renderList(){
   document.getElementById("bk").onclick=()=>go("sauvegarde");
   const lo=document.getElementById("lo");if(lo)lo.onclick=logout;
   document.getElementById("th").onclick=()=>{toggleTheme();renderList()};
+  const mb=document.getElementById("menub"),mn=document.getElementById("menu");
+  const close=()=>{mn.hidden=true;mb.setAttribute("aria-expanded","false");document.removeEventListener("pointerdown",outside,true);document.removeEventListener("keydown",esc_)};
+  const outside=e=>{if(!mn.contains(e.target)&&!mb.contains(e.target))close()};
+  const esc_=e=>{if(e.key==="Escape"){close();mb.focus()}};
+  mb.onclick=()=>{if(!mn.hidden)return close();mn.hidden=false;mb.setAttribute("aria-expanded","true");document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",esc_);mn.querySelector("button").focus()};
 }
 const MARK_SVG=`<svg class="mark" viewBox="60 40 392 400" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"> <g stroke-width="4" opacity=".75">  <path d="M232 146c-12-16 10-26 0-42s8-24 2-36"/><path d="M262 140c-10-18 14-28 2-46s10-26 4-38"/><path d="M292 148c-12-14 8-24 0-38"/> </g> <g stroke-width="7">  <path d="M106 266v82c0 36 68 60 150 60s150-24 150-60v-82"/>  <path d="M106 280c-18 0-30 4-30 14s12 16 30 16M406 280c18 0 30 4 30 14s-12 16-30 16"/>  <path d="M98 262c0 19 71 34 158 34s158-15 158-34"/>  <path d="M98 262c2-48 70-78 158-78s156 30 158 78"/>  <path d="M228 186v-22c0-6 13-10 28-10s28 4 28 10v22"/><ellipse cx="256" cy="164" rx="28" ry="8"/> </g> <g stroke-width="3.5" opacity=".7">  <path d="M370 300v66M384 296v60M356 304v70M342 306v72"/>  <path d="M352 214c20 10 34 22 40 36M330 206c26 12 44 28 52 44"/> </g> </g></svg>`;
 /* ---------- chapter page with A–Z index ---------- */
@@ -834,7 +845,7 @@ function renderChap(){
   <main class="hw chlist${showIdx?" withidx":""}">${groups.map(([L,rs])=>`<h3 class="lt" id="L-${L==="#"?"0":L}">${L}</h3>${rs.map(r=>`<button class="crow" data-id="${esc(r.id)}"><span>${esc(r.title)}</span><i>${esc(rTime(r))}</i></button>`).join("")}`).join("")||`<p class="empty">${qc?"Aucune recette trouvée.":"Ce chapitre est vide."}</p>`}</main>
   ${showIdx?`<nav class="azidx" aria-label="Aller à une lettre">${letters.map(L=>`<button data-l="${L}"${have.has(L)?"":" disabled"}>${L}</button>`).join("")}</nav>`:""}
   </div>
-  <nav class="tabbar"><button id="sh"><b class="A">Courses</b><span>${(()=>{const n=shop.filter(x=>!x.done).length;return n?plural(n,"article"):"Liste vide"})()}</span></button><button id="mealk"><b class="A">À table</b><span>Préparer un repas</span></button>${canWrite?'<button id="add" aria-label="Écrire une recette"><b class="A">+</b><span>Recette</span></button>':""}</nav>`;
+  <nav class="tabbar">${canWrite?'<button id="add" aria-label="Écrire une recette"><b class="A">+</b><span>Recette</span></button>':'<span></span>'}<button id="sh"><b class="A">Courses</b><span>${(()=>{const n=shop.filter(x=>!x.done).length;return n?plural(n,"article"):"Liste vide"})()}</span></button><button id="mealk"><b class="A">À table</b><span>Préparer un repas</span></button></nav>`;
   document.getElementById("back").onclick=()=>go("list");
   const qi=document.getElementById("qc");
   if(qi)qi.oninput=e=>{qc=e.target.value;const p=qi.selectionStart;renderChap();const n=document.getElementById("qc");if(n){n.focus();n.setSelectionRange(p,p)}};
