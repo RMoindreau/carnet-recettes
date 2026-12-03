@@ -54,7 +54,12 @@ button{cursor:pointer;background:none;border:0;padding:0}
 .hero .solid,.band .solid{background:var(--fgc);color:var(--bgc)}
 .hero.ink{--c:#1a1410;--f:#fff6ea;--t:#1a1410}
 .hero.ink{--acc:light-dark(#fff6ea,var(--ink))}
-.crumb{font-size:15px;min-height:40px;text-decoration-thickness:1.5px;opacity:.9}
+.trow{display:flex;align-items:flex-start;gap:6px}
+.trow>span{min-width:0}
+.back{flex:none;width:44px;height:44px;margin:calc(.5em - 22px) 0 0 -12px;font-size:inherit;display:grid;place-items:center;color:inherit;opacity:.9}
+.back svg{width:32px;height:32px}
+.edh{font-size:34px;margin-top:max(4px,env(safe-area-inset-top))}
+.hero .rhead{margin-top:8px}
 /* contents */
 .brand{display:flex;align-items:center;gap:14px;margin-top:6px;position:relative}
 .menub{margin-left:auto;align-self:flex-start;width:46px;height:46px;display:grid;place-items:center;flex:none;color:inherit;margin-right:-8px}
@@ -513,7 +518,7 @@ function renderShop(){
   const had=document.activeElement&&document.activeElement.id==="si";
   const byN=(a,b)=>norm(a.n).localeCompare(norm(b.n));
   const todo=shop.filter(x=>!x.done).sort(byN),done=shop.filter(x=>x.done).sort(byN);
-  app.innerHTML=`<header class="hero ink"><div class="hw"><button class="lnk crumb" id="back">‹ Recettes</button><div class="rhead"><h1>Courses</h1><p class="sub">${todo.length?plural(todo.length,"article")+" à acheter":shop.length?"Tout est dans le panier.":"La liste est vide."}</p></div></div></header><main class="page">
+  app.innerHTML=`<header class="hero ink"><div class="hw"><div class="rhead"><h1 class="trow"><button class="back" id="back" aria-label="Retour">${BACK_SVG}</button><span>Courses</span></h1><p class="sub">${todo.length?plural(todo.length,"article")+" à acheter":shop.length?"Tout est dans le panier.":"La liste est vide."}</p></div></div></header><main class="page">
     ${shopOk?"":`<p class="warn">La liste n'est pas accessible : les règles de sécurité Firestore doivent être mises à jour.</p>`}
     <form class="sadd" id="sf"><input class="in" id="si" autocomplete="off" enterkeyhint="done" placeholder="Ajouter : 2 citrons, papier cuisson…" value="${esc(shopDraft)}" aria-label="Ajouter un article"><button class="lnk" type="submit">Ajouter</button></form>
     ${AISLES.map(([a,l])=>{const its=todo.filter(x=>aisleOf(x)===a);return its.length?`<h2 class="aisle">${l}</h2><ul class="shop">${its.map(shopLi).join("")}</ul>`:""}).join("")}
@@ -680,7 +685,7 @@ function renderMeal(){
   const mItems=meal.items.filter(x=>byId(x.id));
   const sch=mItems.length?schedule(mItems):null;
   const first=sch&&sch.ev.length?sch.ev[0].s:null;
-  app.innerHTML=`<header class="hero"><div class="hw"><button class="lnk crumb" id="back">‹ Recettes</button><div class="rhead"><h1>À table</h1>
+  app.innerHTML=`<header class="hero"><div class="hw"><div class="rhead"><h1 class="trow"><button class="back" id="back" aria-label="Retour">${BACK_SVG}</button><span>À table</span></h1>
       <div class="tclock"><button data-t="-15" aria-label="Quinze minutes plus tôt">−</button><span class="tv">${hm(toMin(meal.at))}</span><button data-t="15" aria-label="Quinze minutes plus tard">+</button></div>
       <p class="sub">${first!=null?`Commencer à ${hm(first)}`:"Choisis les plats : l'appli calcule quand commencer chaque étape."}</p>
       ${first!=null?`<div class="acts"><button class="solid" id="launch">${getMealProg()?"Reprendre le repas":"Lancer le repas"}</button>${getMealProg()?'<button class="lnk" id="relaunch">Recommencer</button>':""}</div>`:""}
@@ -825,6 +830,7 @@ function renderList(){
   mb.onclick=()=>{if(!mn.hidden)return close();mn.hidden=false;mb.setAttribute("aria-expanded","true");document.addEventListener("pointerdown",outside,true);document.addEventListener("keydown",esc_);mn.querySelector("button").focus()};
 }
 const MARK_SVG=`<svg class="mark" viewBox="60 40 392 400" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"> <g stroke-width="4" opacity=".75">  <path d="M232 146c-12-16 10-26 0-42s8-24 2-36"/><path d="M262 140c-10-18 14-28 2-46s10-26 4-38"/><path d="M292 148c-12-14 8-24 0-38"/> </g> <g stroke-width="7">  <path d="M106 266v82c0 36 68 60 150 60s150-24 150-60v-82"/>  <path d="M106 280c-18 0-30 4-30 14s12 16 30 16M406 280c18 0 30 4 30 14s-12 16-30 16"/>  <path d="M98 262c0 19 71 34 158 34s158-15 158-34"/>  <path d="M98 262c2-48 70-78 158-78s156 30 158 78"/>  <path d="M228 186v-22c0-6 13-10 28-10s28 4 28 10v22"/><ellipse cx="256" cy="164" rx="28" ry="8"/> </g> <g stroke-width="3.5" opacity=".7">  <path d="M370 300v66M384 296v60M356 304v70M342 306v72"/>  <path d="M352 214c20 10 34 22 40 36M330 206c26 12 44 28 52 44"/> </g> </g></svg>`;
+const BACK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
 /* ---------- chapter page with A–Z index ---------- */
 let curChap=null,qc="",fromChap=null;
 const letterOf=t=>{const c=norm(t).replace(/^[^a-z0-9œæ]+/,"").charAt(0);return c==="œ"?"O":c==="æ"?"A":/[0-9]/.test(c)?"#":c?c.toUpperCase():"#"};
@@ -838,7 +844,7 @@ function renderChap(){
   const groups=[];for(const r of list){const L=letterOf(r.title);if(!groups.length||groups[groups.length-1][0]!==L)groups.push([L,[]]);groups[groups.length-1][1].push(r)}
   const have=new Set(groups.map(g=>g[0])),letters="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").concat(have.has("#")?["#"]:[]);
   const showIdx=list.length>=8;
-  app.innerHTML=`<div class="tone" style="${CV(k)}"><header class="hero"><div class="hw"><button class="lnk crumb" id="back">‹ Faitout</button><h1 class="chh">${label}</h1>
+  app.innerHTML=`<div class="tone" style="${CV(k)}"><header class="hero"><div class="hw"><h1 class="chh trow"><button class="back" id="back" aria-label="Retour à l'accueil">${BACK_SVG}</button><span>${label}</span></h1>
     <div class="hrow"><span>${plural(all.length,"recette")}</span></div>
     ${all.length>5?`<input class="search" id="qc" type="search" enterkeyhint="search" autocomplete="off" placeholder="Chercher ${label==="Divers"?"ici":"dans les "+label.toLowerCase()}" value="${esc(qc)}" aria-label="Chercher dans ce chapitre">`:""}
   </div></header>
@@ -881,8 +887,7 @@ function renderDetail(){
   BAR(COL[catKey(r.cat)]);
   const k=serves/(r.serves||serves);
   app.innerHTML=`<div ${tone(r.cat)}><div class="band"><div class="page">
-    <button class="lnk crumb" id="back">‹ ${fromChap?(CATS.find(c=>c[0]===fromChap)||["","Faitout"])[1]:"Faitout"}</button>
-    <header class="rhead"><div class="k">${CAT1[catKey(r.cat)]}${rTime(r,serves)?" · "+esc(rTime(r,serves)):""}</div><h1>${esc(r.title)}</h1>
+    <header class="rhead"><div class="k">${CAT1[catKey(r.cat)]}${rTime(r,serves)?" · "+esc(rTime(r,serves)):""}</div><h1 class="trow"><button class="back" id="back" aria-label="Retour ${fromChap?"aux "+esc((CATS.find(c=>c[0]===fromChap)||["","recettes"])[1].toLowerCase()):"à l'accueil"}">${BACK_SVG}</button><span>${esc(r.title)}</span></h1>
     ${forCtl("for")}
     <div class="acts">${(()=>{const p=getProg();return p&&p.id===r.id&&p.pos.k!=="c"?`<button class="solid" id="cook1">Reprendre ${p.pos.k==="s"?"à l'étape "+p.pos.n:"la recette"}</button><button class="lnk" id="restart">Recommencer</button>`:'<button class="solid" id="cook1">Cuisiner</button>'})()}<button class="lnk" id="tosh">Ajouter aux courses</button><button class="lnk" id="shr">Partager</button>${canWrite?'<button class="lnk" id="ed">Modifier</button>':""}</div></header>
     </div></div><main class="page">
@@ -905,7 +910,7 @@ function renderEdit(){
   const r=draft||(cur&&byId(cur))||{title:"",cat:"plat",serves:4,time:"",ingredients:[],steps:[],notes:""};
   const isNew=!cur||!byId(cur);
   app.innerHTML=`<main class="page" style="padding-bottom:120px">
-    <button class="lnk crumb" id="back">‹ ${isNew?"Recettes":"Retour à la recette"}</button>
+    <h1 class="trow edh"><button class="back" id="back" aria-label="${isNew?"Retour à l'accueil":"Retour à la recette"}">${BACK_SVG}</button><span>${isNew?"Nouvelle recette":"Modifier la recette"}</span></h1>
     <form class="form" id="f">
       <label class="fld"><span>Titre</span><input class="in big" id="ft" required value="${esc(r.title)}" placeholder="Gratin dauphinois"></label>
       <div class="two">
@@ -956,7 +961,7 @@ function renderEdit(){
 function renderBackup(){
   BAR("#1a1410");
   const data=JSON.stringify(recipes.slice().sort((a,b)=>norm(a.title).localeCompare(norm(b.title))),null,1);
-  app.innerHTML=`<header class="hero ink"><div class="hw"><button class="lnk crumb" id="back">‹ Recettes</button><div class="rhead"><h1>Sauvegarde</h1><p class="sub">Copie ce texte et range-le où tu veux : une note, un mail, ton Drive. Pour restaurer le carnet, colle-le plus bas.</p></div></div></header><main class="page">
+  app.innerHTML=`<header class="hero ink"><div class="hw"><div class="rhead"><h1 class="trow"><button class="back" id="back" aria-label="Retour">${BACK_SVG}</button><span>Sauvegarde</span></h1><p class="sub">Copie ce texte et range-le où tu veux : une note, un mail, ton Drive. Pour restaurer le carnet, colle-le plus bas.</p></div></div></header><main class="page">
     <div class="form">
       <label class="fld"><span>${plural(recipes.length,"recette")}</span><textarea class="in" id="ex" readonly style="min-height:200px;font-size:13px">${esc(data)}</textarea></label>
       <div><button class="solid" id="cp">Copier</button></div>
