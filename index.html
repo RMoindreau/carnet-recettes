@@ -222,6 +222,7 @@ textarea.in{border:2px solid var(--ink);padding:12px 14px;min-height:200px;line-
 #cook[hidden]{display:none}
 .ctop{display:flex;align-items:center;gap:14px;padding:max(8px,env(safe-area-inset-top)) max(22px,5vw) 0;min-height:58px}
 .ctop .lnk{color:inherit}
+.xbtn{flex:none;width:44px;height:44px;margin-left:-10px;display:grid;place-items:center;color:inherit}.xbtn svg{width:28px;height:28px}
 .ctop .t{flex:1;font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .thm{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:inherit}.thm svg{width:22px;height:22px}
 .deck{display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
@@ -272,7 +273,7 @@ textarea.in{border:2px solid var(--ink);padding:12px 14px;min-height:200px;line-
 <div id="app"></div>
 <div id="cook" hidden>
   <div class="ctop">
-    <button class="lnk" id="cclose">Fermer</button>
+    <button class="xbtn" id="cclose" aria-label="Fermer le mode cuisine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     <div class="t" id="ctitle"></div>
     <div class="timers" id="timers"></div>
     <button class="thm" id="cthm"></button>
